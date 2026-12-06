@@ -9,15 +9,22 @@ A printed strip shaped to sit flush on the sloped rim of a model's base, bearing
 _Avoid_: Label, tag, plaque (as a standalone term)
 
 **Base**:
-The round plastic disc a model is glued to, identified by its nominal diameter (e.g. a 40 mm base). Its sloped outer edge is the **Rim**.
+The plastic disc a model is glued to, identified by its nominal diameter (e.g. a 40 mm base) or, if it is an **Oval Base**, by its two axes (e.g. a 75 × 42 mm base). Its sloped outer edge is the **Rim**.
 _Avoid_: Stand, plinth (a plinth is a separate display block)
+
+**Oval Base**:
+A base whose outline is an ellipse, measured along its **Axes**: the long axis (75 mm on a 75 × 42 mm base) and the short axis (42 mm). Its rim slopes the same all round, so the top face is inset evenly. A nameplate sits in the middle of a long side.
+_Avoid_: Elliptical base (use only for the geometry), oblong
+
+**Axes**:
+The two lengths across an oval base through its centre, the long axis and the short axis. A round base has one diameter instead. In a **Base Profile** the diameters are along the long axis, and the width is along the short one.
 
 **Rim**:
 The sloped outer side of a base, where a nameplate is glued.
 _Avoid_: Edge, side
 
 **Base Profile**:
-The shape of a base given by its top diameter, bottom diameter and height; the rim's slope follows from these.
+The shape of a base given by its top diameter, bottom diameter and height, plus its bottom width if it is oval; the rim's slope follows from these.
 _Avoid_: Base size (that is only the nominal diameter)
 
 **Base Preset**:

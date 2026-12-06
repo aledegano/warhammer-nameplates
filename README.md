@@ -1,14 +1,18 @@
 # Warhammer Nameplates
 
-Generate 3D-printable nameplates that sit flush on the sloped rim of a Warhammer miniature's base.
+Generate 3D-printable nameplates that sit flush on the sloped rim of a Warhammer miniature's round or oval base.
 
 ![Pedro Kantor nameplate on a 32 mm base](docs/images/pedro-kantor-on-base.png)
 
 ![Pedro Kantor nameplate, front view](docs/images/pedro-kantor-front.png)
 
+It works on oval bases too, with the plate in the middle of a long side:
+
+![Pedro Kantor nameplate on a 75 × 42 mm oval base](docs/images/pedro-kantor-on-oval-base.png)
+
 **Try it in your browser: <https://aledegano.github.io/warhammer-nameplates/>**. Type a name, adjust the settings while the 3D preview updates, and download the STL. Nothing is uploaded: the plate is built on your own computer, and so is any font you choose. The page address holds your settings, so you can bookmark a plate or send someone the link.
 
-You can also run it from the command line. Give it a model's name and its base, and it writes an STL. The nameplate is a strip shaped like a slice of the rim's cone, so its back sits flat against the base and it leans back with the rim's slope. The name is set in raised capitals, ready to drybrush. The plate is as long as the name needs, up to half-way around the base.
+You can also run it from the command line. Give it a model's name and its base, and it writes an STL. The nameplate is a strip shaped like a slice of the rim's cone, so its back sits flat against the base and it leans back with the rim's slope. The name is set in raised capitals, ready to drybrush. The plate is as long as the name needs, up to half-way around the base. On an oval base it sits in the middle of a long side.
 
 ## Requirements
 
@@ -41,17 +45,21 @@ Load the STL into your slicer (Chitubox, Lychee, …), orient it and add support
 
 `--base` picks a preset by nominal diameter:
 
-| Preset | Bottom Ø | Top Ø   | Height |
-| ------ | -------- | ------- | ------ |
-| `25`   | 25 mm    | 23 mm   | 4 mm   |
-| `32`   | 32 mm    | 29.5 mm | 4 mm   |
-| `40`   | 40 mm    | 37 mm   | 4 mm   |
+| Preset  | Bottom Ø          | Top Ø   | Height |
+| ------- | ----------------- | ------- | ------ |
+| `25`    | 25 mm             | 23 mm   | 4 mm   |
+| `32`    | 32 mm             | 29.5 mm | 4 mm   |
+| `40`    | 40 mm             | 37 mm   | 4 mm   |
+| `75x42` | 75 × 42 mm (oval) | 72 mm   | 4 mm   |
 
-These figures are **approximate**: they come from hobbyist sources that don't always agree. For a tight fit, measure your base with calipers and override any of the three dimensions:
+An oval base is measured along its axes, so 75 × 42 mm is the length of its long and short axes. Its diameters are along the long axis, and `--bottom-width` is the short axis. The rim slopes the same all round, so the top is inset evenly: 72 mm along the long axis is 39 mm along the short one.
+
+These figures are **approximate**: they come from hobbyist sources that don't always agree. For a tight fit, measure your base with calipers and override any of the dimensions:
 
 ```sh
 npx tsx src/cli.ts "Pedro Kantor" --base 32 --top-diameter 30.1
 npx tsx src/cli.ts "Pedro Kantor" --bottom-diameter 32 --top-diameter 30.1 --height 4.2
+npx tsx src/cli.ts "Pedro Kantor" --base 75x42 --top-diameter 72.4
 ```
 
 ### Plate options
@@ -88,7 +96,7 @@ The geometry lives in `src/nameplate.ts`. It's a pure function that takes a requ
 
 The web app in `web/` uses Vite, React and three.js. It builds the plate in a Web Worker, so the page stays responsive while you type. Every push to `main` runs all the checks and, if they pass, deploys the site to GitHub Pages (see `.github/workflows/deploy.yml`).
 
-Domain terms (Nameplate, Base, Rim, Base Profile, Base Preset) are defined in [GLOSSARY.md](GLOSSARY.md). Work is tracked in [GitHub Issues](https://github.com/aledegano/warhammer-nameplates/issues).
+Domain terms (Nameplate, Base, Oval Base, Axes, Rim, Base Profile, Base Preset) are defined in [GLOSSARY.md](GLOSSARY.md). Work is tracked in [GitHub Issues](https://github.com/aledegano/warhammer-nameplates/issues).
 
 ## Credits
 

@@ -14,6 +14,44 @@ interface Props {
   base: BaseProfile;
 }
 
+/**
+ * A stand-in base standing on z with its bottom face at z = 0: a frustum whose top is inset evenly from its
+ * bottom, with an elliptical outline for an oval base. An oval's long axis lies along y, like the plate expects.
+ */
+function frustumGeometry({ bottomDiameter, topDiameter, bottomWidth = bottomDiameter, height }: BaseProfile) {
+  const inset = (bottomDiameter - topDiameter) / 2;
+  const [positions, index]: [number[], number[]] = [[], []];
+  const ring = (z: number, shrink: number) => {
+    for (let i = 0; i < BASE_SEGMENTS; i++) {
+      const angle = (i / BASE_SEGMENTS) * 2 * Math.PI;
+      positions.push((bottomWidth / 2 - shrink) * Math.cos(angle), (bottomDiameter / 2 - shrink) * Math.sin(angle), z);
+    }
+  };
+  // Own vertices for the side and each cap, so the side shades smoothly and the edges stay crisp.
+  ring(0, 0);
+  ring(height, inset);
+  for (let i = 0; i < BASE_SEGMENTS; i++) {
+    const next = (i + 1) % BASE_SEGMENTS;
+    index.push(i, next, BASE_SEGMENTS + next, i, BASE_SEGMENTS + next, BASE_SEGMENTS + i);
+  }
+  const cap = (z: number, shrink: number, facesUp: boolean) => {
+    const first = positions.length / 3;
+    ring(z, shrink);
+    positions.push(0, 0, z);
+    for (let i = 0; i < BASE_SEGMENTS; i++) {
+      const [a, b] = [first + i, first + ((i + 1) % BASE_SEGMENTS)];
+      index.push(first + BASE_SEGMENTS, ...(facesUp ? [a, b] : [b, a]));
+    }
+  };
+  cap(height, inset, true);
+  cap(0, 0, false);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 /** The nameplate on a stand-in base, seen from the plate's side (+x) and slightly above. Base axis is +z. */
 export function Preview({ mesh, base }: Props) {
   const container = useRef<HTMLDivElement>(null);
@@ -111,13 +149,10 @@ export function Preview({ mesh, base }: Props) {
     const current = scene.current;
     // An impossible profile is refused by the core; keep showing the last drawable base.
     if (!current || !(base.bottomDiameter > 0 && base.topDiameter > 0 && base.height > 0)) return;
-    // CylinderGeometry stands on y; turn it to stand on z with its bottom face at z = 0.
-    const geometry = new THREE.CylinderGeometry(base.topDiameter / 2, base.bottomDiameter / 2, base.height, BASE_SEGMENTS)
-      .rotateX(Math.PI / 2)
-      .translate(0, 0, base.height / 2);
+    const geometry = frustumGeometry(base);
     current.base.geometry.dispose();
     current.base.geometry = geometry;
-  }, [base.bottomDiameter, base.topDiameter, base.height]);
+  }, [base.bottomDiameter, base.topDiameter, base.bottomWidth, base.height]);
 
   // Frame once, on the first drawable base, so later settings changes keep the reader's orbit and zoom.
   const diameter = useRef(0);

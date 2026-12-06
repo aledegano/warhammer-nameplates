@@ -40,33 +40,81 @@ export const rimCoordinates = (
   });
 };
 
-/**
- * Outward distance from the rim's cone of every vertex on the back face: the triangles facing into the base,
- * i.e. whose normal points against the rim's outward normal.
- */
-export const backFaceDistances = (
-  mesh: NameplateMesh,
-  base: { bottomDiameter: number; topDiameter: number; height: number },
-): number[] => {
+/** The rim of a base as a surface: signed distance outward from it, and its outward unit normal, at a point. */
+export type RimSurface = (x: number, y: number, z: number) => { out: number; outward: [number, number, number] };
+
+/** A round base's rim: a cone frustum around the z axis. */
+export const roundRim = (base: { bottomDiameter: number; topDiameter: number; height: number }): RimSurface => {
+  const bottomRadius = base.bottomDiameter / 2;
   const inset = (base.bottomDiameter - base.topDiameter) / 2;
   const slant = Math.hypot(inset, base.height);
-  const rim = rimCoordinates(mesh, base);
+  return (x, y, z) => {
+    const r = Math.hypot(x, y);
+    const angle = Math.atan2(y, x);
+    return {
+      out: ((r - bottomRadius) * base.height + z * inset) / slant,
+      // Horizontal part height/slant, vertical part inset/slant.
+      outward: [(Math.cos(angle) * base.height) / slant, (Math.sin(angle) * base.height) / slant, inset / slant],
+    };
+  };
+};
+
+/**
+ * An oval base's rim, lying with its long axis along y: at each height, an ellipse inset evenly from the bottom
+ * one. Distances are first-order, which is exact on the surface and accurate to a few hundredths of a millimetre
+ * within a millimetre or so of it.
+ */
+export const ovalRim = (base: {
+  bottomDiameter: number;
+  topDiameter: number;
+  bottomWidth: number;
+  height: number;
+}): RimSurface => {
+  const inset = (base.bottomDiameter - base.topDiameter) / 2;
+  const slant = Math.hypot(inset, base.height);
+  const [sin, cos] = [base.height / slant, inset / slant];
+  return (x, y, z) => {
+    const short = base.bottomWidth / 2 - (z / base.height) * inset;
+    const long = base.bottomDiameter / 2 - (z / base.height) * inset;
+    const ratio = Math.hypot(x / short, y / long);
+    const [gradX, gradY] = [x / short ** 2, y / long ** 2];
+    const gradient = Math.hypot(gradX, gradY) / ratio;
+    const horizontal = Math.hypot(gradX, gradY);
+    return {
+      out: ((ratio - 1) / gradient) * sin,
+      outward: [(gradX / horizontal) * sin, (gradY / horizontal) * sin, cos],
+    };
+  };
+};
+
+/**
+ * Outward distance from the rim of every vertex on the back face: the triangles facing into the base,
+ * i.e. whose normal points against the rim's outward normal.
+ */
+export const backFaceDistancesOn = (mesh: NameplateMesh, rim: RimSurface): number[] =>
+  backFaceVertices(mesh, rim).map(([x, y, z]) => rim(x, y, z).out);
+
+/** Every vertex of every triangle on the back face, as often as it's used. */
+export const backFaceVertices = (mesh: NameplateMesh, rim: RimSurface): [number, number, number][] => {
   const verts = vertices(mesh);
   const t = mesh.triangles;
-  const distances: number[] = [];
+  const found: [number, number, number][] = [];
   for (let i = 0; i < t.length; i += 3) {
     const [a, b, c] = [verts[t[i]!]!, verts[t[i + 1]!]!, verts[t[i + 2]!]!];
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
-    const angle = Math.atan2(a[1] + b[1] + c[1], a[0] + b[0] + c[0]);
-    // Rim's outward normal at this angle: horizontal part height/slant, vertical part inset/slant.
-    const outward = [(Math.cos(angle) * base.height) / slant, (Math.sin(angle) * base.height) / slant, inset / slant];
-    const facing = (n[0]! * outward[0]! + n[1]! * outward[1]! + n[2]! * outward[2]!) / Math.hypot(n[0]!, n[1]!, n[2]!);
-    if (facing < -0.99) distances.push(rim[t[i]!]!.out, rim[t[i + 1]!]!.out, rim[t[i + 2]!]!.out);
+    const { outward } = rim((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3);
+    const facing = (n[0]! * outward[0] + n[1]! * outward[1] + n[2]! * outward[2]) / Math.hypot(n[0]!, n[1]!, n[2]!);
+    if (facing < -0.99) found.push(a, b, c);
   }
-  return distances;
+  return found;
 };
+
+export const backFaceDistances = (
+  mesh: NameplateMesh,
+  base: { bottomDiameter: number; topDiameter: number; height: number },
+): number[] => backFaceDistancesOn(mesh, roundRim(base));
 
 // Every directed edge must appear exactly once, and its reverse exactly once.
 export const isWatertight = (mesh: NameplateMesh): boolean => {

@@ -7,9 +7,16 @@ import { Preview } from "./Preview";
 import { madeWithCustomFont, settingsFromQuery, settingsToQuery, settingsToRequest, type Settings } from "./settings";
 import { useNameplate } from "./useNameplate";
 
-const MEASURED_FIELDS: [keyof BaseProfile, string][] = [
+const ROUND_FIELDS: [keyof BaseProfile, string][] = [
   ["bottomDiameter", "Bottom diameter"],
   ["topDiameter", "Top diameter"],
+  ["height", "Height"],
+];
+// An oval base is measured along its axes: the diameters are along the long one.
+const OVAL_FIELDS: [keyof BaseProfile, string][] = [
+  ["bottomDiameter", "Bottom length"],
+  ["bottomWidth", "Bottom width"],
+  ["topDiameter", "Top length"],
   ["height", "Height"],
 ];
 const SIZE_FIELDS: [keyof NameplateSizes, string][] = [
@@ -25,6 +32,17 @@ const withValue = <K extends string>(values: Partial<Record<K, number>>, key: K,
   const { [key]: _, ...rest } = values;
   return (value === undefined ? rest : { ...rest, [key]: value }) as Partial<Record<K, number>>;
 };
+
+const presetLabel = (id: PresetId) => {
+  const { bottomDiameter, topDiameter, height, bottomWidth } = BASE_PRESETS[id];
+  return bottomWidth === undefined
+    ? `${id} mm (${bottomDiameter} / ${topDiameter} / ${height})`
+    : `${bottomDiameter} × ${bottomWidth} mm oval (${bottomDiameter} × ${bottomWidth} / ${topDiameter} / ${height})`;
+};
+
+/** What a preset gives for a dimension; a round base's width is its diameter. */
+const presetValue = (id: PresetId, field: keyof BaseProfile) =>
+  BASE_PRESETS[id][field] ?? BASE_PRESETS[id].bottomDiameter;
 
 const loadCinzel = () => fetch(cinzelUrl).then((response) => response.arrayBuffer());
 
@@ -51,6 +69,7 @@ export function App() {
   const downloadable =
     plate && !refusal && !failure && request && builtFor === request ? { stl: plate.stl, name: request.name } : undefined;
   const base = { ...BASE_PRESETS[settings.preset], ...settings.measured };
+  const measuredFields = base.bottomWidth === undefined ? ROUND_FIELDS : OVAL_FIELDS;
   const update = (change: (current: Settings) => Partial<Settings>) =>
     setSettings((current) => ({ ...current, ...change(current) }));
 
@@ -73,7 +92,7 @@ export function App() {
     <main className="app">
       <form className="settings" onSubmit={(event) => event.preventDefault()}>
         <h1>Warhammer Nameplates</h1>
-        <p className="intro">A nameplate for the rim of a round base, ready to print.</p>
+        <p className="intro">A nameplate for the rim of a round or oval base, ready to print.</p>
 
         <div className="field">
           <label htmlFor="name">Name</label>
@@ -86,9 +105,9 @@ export function App() {
             value={settings.preset}
             onChange={(event) => update(() => ({ preset: event.target.value as PresetId }))}
           >
-            {Object.entries(BASE_PRESETS).map(([id, p]) => (
+            {(Object.keys(BASE_PRESETS) as PresetId[]).map((id) => (
               <option key={id} value={id}>
-                {id} mm ({p.bottomDiameter} / {p.topDiameter} / {p.height})
+                {presetLabel(id)}
               </option>
             ))}
           </select>
@@ -96,14 +115,17 @@ export function App() {
 
         <fieldset>
           <legend>Measured base</legend>
-          <p className="hint">Presets are approximate. Measure your base with calipers for a tight fit.</p>
-          {MEASURED_FIELDS.map(([field, label]) => (
+          <p className="hint">
+            Presets are approximate. Measure your base with calipers for a tight fit.
+            {base.bottomWidth !== undefined && " Lengths are along the long axis, widths along the short one."}
+          </p>
+          {measuredFields.map(([field, label]) => (
             <NumberField
               key={field}
               id={field}
               label={label}
               value={settings.measured[field]}
-              fallback={BASE_PRESETS[settings.preset][field]}
+              fallback={presetValue(settings.preset, field)}
               onChange={(value) => update((current) => ({ measured: withValue(current.measured, field, value) }))}
             />
           ))}
