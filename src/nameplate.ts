@@ -1,13 +1,21 @@
 import Module, { type CrossSection, type ManifoldToplevel, type SimplePolygon } from "manifold-3d";
 import { parse, type Font, type PathCommand } from "opentype.js/dist/opentype.mjs";
 
-export type PresetId = "25" | "32" | "40";
+export type PresetId = "25" | "32" | "40" | "75x42";
 
-/** Shape of a base: diameters of the bottom and top faces and the height between them, in mm. */
+/**
+ * Shape of a base: diameters of the bottom and top faces and the height between them, in mm.
+ * An oval base is described by its long axis, as the diameters, plus the length of its short axis. The rim
+ * slopes the same way all round, so the top face is smaller than the bottom by the same inset on both axes.
+ */
 export interface BaseProfile {
+  /** Across the bottom face; for an oval base, along its long axis. */
   bottomDiameter: number;
+  /** Across the top face; for an oval base, along its long axis. */
   topDiameter: number;
   height: number;
+  /** Along the short axis of an oval base's bottom face. Absent for a round base. */
+  bottomWidth?: number;
 }
 
 // Approximate figures pieced together from hobbyist sources; replace with caliper measurements.
@@ -15,6 +23,7 @@ export const BASE_PRESETS: Record<PresetId, BaseProfile> = {
   "25": { bottomDiameter: 25, topDiameter: 23, height: 4 },
   "32": { bottomDiameter: 32, topDiameter: 29.5, height: 4 },
   "40": { bottomDiameter: 40, topDiameter: 37, height: 4 },
+  "75x42": { bottomDiameter: 75, topDiameter: 72, height: 4, bottomWidth: 42 },
 };
 
 export interface NameplateSizes {
@@ -47,7 +56,10 @@ export interface NameplateRequest {
   sizes?: Partial<NameplateSizes>;
 }
 
-/** Triangle mesh in mm: base axis is +z, base bottom face at z = 0, plate centred on +x. */
+/**
+ * Triangle mesh in mm: base axis is +z, base bottom face at z = 0, plate centred on +x. An oval base lies with its
+ * long axis along y, so the plate sits in the middle of one of its long sides.
+ */
 export interface NameplateMesh {
   positions: Float32Array;
   triangles: Uint32Array;
@@ -69,7 +81,7 @@ export interface NameplateError {
 export const MAX_ARC_DEGREES = 180;
 
 export interface NameplateReport extends NameplateSizes {
-  /** How far around the rim the plate reaches, in degrees. */
+  /** How far around the rim the plate reaches, in degrees: its share of the rim's centreline, out of 360. */
   arcDegrees: number;
   /** Plate length along the strip's centreline, in mm. */
   length: number;
@@ -86,6 +98,8 @@ const RELIEF_OVERLAP = 0.05;
 const CURVE_SEGMENTS = 8;
 // Segments per full circle for the rounded ends; the default is visibly faceted at this size.
 const END_SEGMENTS = 48;
+// Steps in the table of arc length around an oval rim's first quadrant.
+const ELLIPSE_STEPS = 4096;
 
 let manifold: Promise<ManifoldToplevel> | undefined;
 const loadManifold = (): Promise<ManifoldToplevel> =>
@@ -118,26 +132,24 @@ export async function generateNameplate(request: NameplateRequest): Promise<Name
   const layout = layoutText(font, text, sizes.capHeight);
   // The rounded ends are semicircles, so a plate is never shorter than it is tall.
   const length = Math.max(layout.width + 2 * sizes.endPadding, sizes.stripHeight);
-  const centreRadius = rim.radiusAt(rim.slant / 2);
-  const arcDegrees = ((length / centreRadius) * 180) / Math.PI;
+  const arcDegrees = (length / rim.centreline.perimeter) * 360;
   if (arcDegrees > MAX_ARC_DEGREES) {
     return failure(
       "arc-too-large",
       `"${request.name}" needs ${Math.round(arcDegrees)}° of rim but a nameplate may reach at most ` +
-        `${MAX_ARC_DEGREES}°. ${arcAdvice(sizes, layout.width, centreRadius)}`,
+        `${MAX_ARC_DEGREES}°. ${arcAdvice(sizes, layout.width, rim.centreline.perimeter)}`,
     );
   }
 
   const { plate: flat, lettersID } = flatPlate(wasm, layout.contours, length, sizes);
   const bent = flat.refineToLength(BEND_EDGE_LENGTH).warp((vert) => {
     const [u, v, w] = vert;
-    const s = rim.slant / 2 + v;
-    const radius = rim.radiusAt(s) + w * rim.sin;
-    const z = s * rim.sin + w * rim.cos;
-    const theta = u / centreRadius;
-    vert[0] = radius * Math.cos(theta);
-    vert[1] = radius * Math.sin(theta);
-    vert[2] = z;
+    // Rim is traced by the centreline at mid-slope; going up the slope moves inwards along its normal.
+    const inwards = v * rim.cos - w * rim.sin;
+    const [x, y, normalX, normalY] = rim.centreline.at(u);
+    vert[0] = x - normalX * inwards;
+    vert[1] = y - normalY * inwards;
+    vert[2] = (rim.slant / 2 + v) * rim.sin + w * rim.cos;
   });
 
   const mesh = bent.getMesh();
@@ -182,13 +194,20 @@ export function checkDimensions(
 
 /** The preset's profile with any measured dimensions applied, or why it isn't a usable base. */
 function resolveProfile({ preset, ...overrides }: NameplateRequest["base"]): BaseProfile | string {
-  const { bottomDiameter, topDiameter, height } = { ...(preset ? BASE_PRESETS[preset] : {}), ...overrides };
+  const { bottomDiameter, topDiameter, height, bottomWidth } = { ...(preset ? BASE_PRESETS[preset] : {}), ...overrides };
   if (bottomDiameter === undefined || topDiameter === undefined || height === undefined) {
     return "give a preset, or all of bottom diameter, top diameter and height";
   }
-  if (!(bottomDiameter > 0 && topDiameter > 0 && height > 0)) return "dimensions must be positive";
+  if (!(bottomDiameter > 0 && topDiameter > 0 && height > 0 && (bottomWidth === undefined || bottomWidth > 0))) {
+    return "dimensions must be positive";
+  }
   if (topDiameter >= bottomDiameter) return "the top diameter must be smaller than the bottom diameter";
-  return { bottomDiameter, topDiameter, height };
+  if (bottomWidth === undefined) return { bottomDiameter, topDiameter, height };
+  if (bottomWidth > bottomDiameter) {
+    return "the bottom width must not exceed the bottom diameter, which is the long axis of an oval base";
+  }
+  if (bottomWidth <= bottomDiameter - topDiameter) return "the rim's slope leaves no top face on the short axis";
+  return { bottomDiameter, topDiameter, height, bottomWidth };
 }
 
 function checkSizes(sizes: NameplateSizes): string | undefined {
@@ -205,8 +224,8 @@ function checkSizes(sizes: NameplateSizes): string | undefined {
  * How to bring an over-long plate within the arc limit: the largest cap height whose text, scaled down
  * proportionally, fits, or less end padding when the padding alone leaves too little room.
  */
-function arcAdvice(sizes: NameplateSizes, textWidth: number, centreRadius: number): string {
-  const maxLength = (MAX_ARC_DEGREES * Math.PI * centreRadius) / 180;
+function arcAdvice(sizes: NameplateSizes, textWidth: number, perimeter: number): string {
+  const maxLength = (MAX_ARC_DEGREES / 360) * perimeter;
   const roomForText = maxLength - 2 * sizes.endPadding;
   const capHeight = (sizes.capHeight * roomForText) / textWidth;
   if (capHeight < 0.5) {
@@ -227,15 +246,62 @@ function readFont(bytes: ArrayBuffer): Font | undefined {
 }
 
 /**
- * The rim as a cone frustum, parametrised by s, the distance up the slope from the bottom edge.
- * sin and cos are of the slope angle measured from the horizontal.
+ * The rim as a frustum, parametrised by s, the distance up the slope from the bottom edge. sin and cos are of the
+ * slope angle measured from the horizontal. The centreline is the rim's outline halfway up the slope: a circle
+ * for a round base, an ellipse for an oval one.
  */
 function rimGeometry(profile: BaseProfile) {
   const inset = (profile.bottomDiameter - profile.topDiameter) / 2;
   const slant = Math.hypot(inset, profile.height);
   const sin = profile.height / slant;
   const cos = inset / slant;
-  return { slant, sin, cos, radiusAt: (s: number) => profile.bottomDiameter / 2 - s * cos };
+  const halfway = (slant / 2) * cos;
+  // The ellipse's semi-axes: p along x, q along y. The plate sits on +x, so the long axis runs along y.
+  const p = (profile.bottomWidth ?? profile.bottomDiameter) / 2 - halfway;
+  const q = profile.bottomDiameter / 2 - halfway;
+  return { slant, sin, cos, centreline: ellipseCentreline(p, q) };
+}
+
+/**
+ * A closed curve (p cos t, q sin t) in the xy plane, measured by arc length u from its +x vertex, which is the
+ * middle of a long side, the middle of the plate, when q is the longer semi-axis. `at` gives the point and the
+ * outward unit normal there, [x, y, normalX, normalY], for a u within a quarter of the perimeter either way.
+ */
+function ellipseCentreline(p: number, q: number) {
+  if (p === q) {
+    return {
+      perimeter: 2 * Math.PI * p,
+      at(u: number): [number, number, number, number] {
+        const [cos, sin] = [Math.cos(u / p), Math.sin(u / p)];
+        return [p * cos, p * sin, cos, sin];
+      },
+    };
+  }
+  // Arc length has no closed form here: tabulate it over the first quadrant and invert by interpolation.
+  const step = Math.PI / 2 / ELLIPSE_STEPS;
+  const speed = (t: number) => Math.hypot(p * Math.sin(t), q * Math.cos(t));
+  const lengthTo = new Float64Array(ELLIPSE_STEPS + 1);
+  for (let i = 1; i <= ELLIPSE_STEPS; i++) {
+    lengthTo[i] = lengthTo[i - 1]! + ((speed((i - 1) * step) + speed(i * step)) / 2) * step;
+  }
+  const quarter = lengthTo[ELLIPSE_STEPS]!;
+  return {
+    perimeter: 4 * quarter,
+    at(u: number): [number, number, number, number] {
+      const along = Math.abs(u);
+      if (along > quarter * (1 + 1e-9)) throw new RangeError("the plate reaches past a quarter of the rim");
+      let [low, high] = [0, ELLIPSE_STEPS];
+      while (high - low > 1) {
+        const mid = (low + high) >> 1;
+        if (lengthTo[mid]! <= along) low = mid;
+        else high = mid;
+      }
+      const t = Math.sign(u) * (low + (along - lengthTo[low]!) / (lengthTo[low + 1]! - lengthTo[low]!)) * step;
+      const [cos, sin] = [Math.cos(t), Math.sin(t)];
+      const normal = Math.hypot(q * cos, p * sin);
+      return [p * cos, q * sin, (q * cos) / normal, (p * sin) / normal];
+    },
+  };
 }
 
 /**

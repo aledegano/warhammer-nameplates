@@ -16,22 +16,30 @@ const SUPERSAMPLING = 3;
 const BASE_SEGMENTS = 160;
 
 const font = readFileSync(new URL("../fonts/cinzel/Cinzel.ttf", import.meta.url));
-const profile = BASE_PRESETS["32"];
-const result = await generateNameplate({
-  name: "Pedro Kantor",
-  base: { preset: "32" },
-  font: font.buffer.slice(font.byteOffset, font.byteOffset + font.byteLength) as ArrayBuffer,
-});
-if (!result.ok) throw new Error(result.error.message);
+const fontBytes = font.buffer.slice(font.byteOffset, font.byteOffset + font.byteLength) as ArrayBuffer;
+const kantor = async (preset: "32" | "75x42") => {
+  const result = await generateNameplate({ name: "Pedro Kantor", base: { preset }, font: fontBytes });
+  if (!result.ok) throw new Error(result.error.message);
+  return meshTriangles(result.mesh);
+};
 
-const plate = meshTriangles(result.mesh);
+const plate = await kantor("32");
 const images = new URL("../docs/images/", import.meta.url);
 writeFileSync(
   new URL("pedro-kantor-on-base.png", images),
-  render([...plate, ...baseTriangles(profile)], { yaw: 0, pitch: 28, width: 1000, height: 560 }),
+  render([...plate, ...baseTriangles(BASE_PRESETS["32"])], { yaw: 0, pitch: 28, width: 1000, height: 560 }),
 );
 writeFileSync(new URL("pedro-kantor-front.png", images), render(plate, { yaw: 0, pitch: 0, width: 1000, height: 170 }));
-console.log("Wrote docs/images/pedro-kantor-on-base.png and docs/images/pedro-kantor-front.png");
+writeFileSync(
+  new URL("pedro-kantor-on-oval-base.png", images),
+  render([...(await kantor("75x42")), ...baseTriangles(BASE_PRESETS["75x42"])], {
+    yaw: 0,
+    pitch: 28,
+    width: 1000,
+    height: 560,
+  }),
+);
+console.log("Wrote the images in docs/images/");
 
 function meshTriangles(mesh: NameplateMesh): Triangle[] {
   const vertex = (i: number): Vec3 => [mesh.positions[i * 3]!, mesh.positions[i * 3 + 1]!, mesh.positions[i * 3 + 2]!];
@@ -44,18 +52,19 @@ function meshTriangles(mesh: NameplateMesh): Triangle[] {
   return triangles;
 }
 
-/** A stand-in base: the rim's cone frustum and its top face. */
-function baseTriangles({ bottomDiameter, topDiameter, height }: BaseProfile): Triangle[] {
-  const ring = (diameter: number, z: number, angle: number): Vec3 => [
-    (diameter / 2) * Math.cos(angle),
-    (diameter / 2) * Math.sin(angle),
+/** A stand-in base: the rim's frustum and its top face; an oval base has its long axis along y. */
+function baseTriangles({ bottomDiameter, topDiameter, bottomWidth = bottomDiameter, height }: BaseProfile): Triangle[] {
+  const inset = (bottomDiameter - topDiameter) / 2;
+  const ring = (shrink: number, z: number, angle: number): Vec3 => [
+    (bottomWidth / 2 - shrink) * Math.cos(angle),
+    (bottomDiameter / 2 - shrink) * Math.sin(angle),
     z,
   ];
   const triangles: Triangle[] = [];
   for (let i = 0; i < BASE_SEGMENTS; i++) {
     const [a, b] = [i, i + 1].map((k) => (k / BASE_SEGMENTS) * 2 * Math.PI) as [number, number];
-    const [b0, b1] = [ring(bottomDiameter, 0, a), ring(bottomDiameter, 0, b)];
-    const [t0, t1] = [ring(topDiameter, height, a), ring(topDiameter, height, b)];
+    const [b0, b1] = [ring(0, 0, a), ring(0, 0, b)];
+    const [t0, t1] = [ring(inset, height, a), ring(inset, height, b)];
     triangles.push(
       { vertices: [b0, b1, t1], colour: BASE_COLOUR },
       { vertices: [b0, t1, t0], colour: BASE_COLOUR },

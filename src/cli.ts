@@ -14,18 +14,21 @@ import { stlFileName, toStl } from "./stl.js";
 const DEFAULT_FONT = new URL("../fonts/cinzel/Cinzel.ttf", import.meta.url);
 
 const presetList = Object.entries(BASE_PRESETS)
-  .map(([id, p]) => `${id} (${p.bottomDiameter}/${p.topDiameter}/${p.height})`)
+  .map(([id, p]) => `${id} (${p.bottomWidth ? `${p.bottomDiameter}×${p.bottomWidth}` : p.bottomDiameter}/${p.topDiameter}/${p.height})`)
   .join(", ");
 
 const HELP = `Usage: nameplate <name> [options]
 
-Writes an STL nameplate that sits on the rim of a round base. All sizes in mm.
+Writes an STL nameplate that sits on the rim of a round or oval base. All sizes in mm.
+An oval base is measured along its axes: its diameters are along the long axis, and the
+plate goes in the middle of a long side.
 
 Base:
   --base <preset>            Preset base: ${presetList} as bottom/top/height.
                              Presets are approximate; measure your base for a tight fit.
-  --bottom-diameter <mm>     Measured bottom diameter (overrides the preset)
-  --top-diameter <mm>        Measured top diameter (overrides the preset)
+  --bottom-diameter <mm>     Measured bottom diameter, or length of an oval's long axis (overrides the preset)
+  --top-diameter <mm>        Measured top diameter, or length of an oval's long axis (overrides the preset)
+  --bottom-width <mm>        Measured length of an oval's short axis at the bottom (makes the base oval)
   --height <mm>              Measured base height (overrides the preset)
 
 Plate:
@@ -48,7 +51,12 @@ const sizeFlags: Record<string, keyof NameplateSizes> = {
   relief: "relief",
   "end-padding": "endPadding",
 };
-const profileFlags = { "bottom-diameter": "bottomDiameter", "top-diameter": "topDiameter", height: "height" } as const;
+const profileFlags = {
+  "bottom-diameter": "bottomDiameter",
+  "top-diameter": "topDiameter",
+  "bottom-width": "bottomWidth",
+  height: "height",
+} as const;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,

@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SIZES, generateNameplate } from "../src/nameplate.js";
-import { angularExtent, backFaceDistances, cinzel, componentCount, isWatertight, rimCoordinates } from "./mesh-properties.js";
+import {
+  angularExtent,
+  backFaceDistances,
+  backFaceDistancesOn,
+  backFaceVertices,
+  cinzel,
+  componentCount,
+  isWatertight,
+  ovalRim,
+  rimCoordinates,
+  vertices,
+} from "./mesh-properties.js";
 
 const kantor = { name: "Pedro Kantor", base: { preset: "32" as const }, font: cinzel() };
 
@@ -92,6 +103,96 @@ describe("generateNameplate", () => {
       const up = rimCoordinates(result.mesh, dims).map((p) => p.up);
       const slant = Math.hypot((dims.bottomDiameter - dims.topDiameter) / 2, dims.height);
       expect((Math.min(...up) + Math.max(...up)) / 2).toBeCloseTo(slant / 2, 3);
+    });
+  });
+
+  describe("on the 75 × 42 mm oval base", () => {
+    const dims = { bottomDiameter: 75, topDiameter: 72, bottomWidth: 42, height: 4 };
+    const onOval = { ...kantor, base: { preset: "75x42" as const } };
+    // The centreline halfway up the slope: semi-axes 21 - 0.75 across (x) and 37.5 - 0.75 along (y).
+    const [centreX, centreY] = [20.25, 36.75];
+
+    it("produces a single watertight solid", async () => {
+      const result = await generateNameplate(onOval);
+
+      if (!result.ok) throw new Error(result.error.message);
+      expect(isWatertight(result.mesh)).toBe(true);
+      expect(componentCount(result.mesh)).toBe(1);
+    });
+
+    it("sits flush on the rim without cutting into the base", async () => {
+      const result = await generateNameplate(onOval);
+
+      if (!result.ok) throw new Error(result.error.message);
+      const rim = ovalRim(dims);
+      expect(Math.min(...vertices(result.mesh).map(([x, y, z]) => rim(x, y, z).out))).toBeGreaterThan(-0.02);
+      const back = backFaceDistancesOn(result.mesh, rim);
+      expect(back.length).toBeGreaterThan(100);
+      expect(Math.max(...back.map(Math.abs))).toBeLessThan(0.02);
+    });
+
+    it("is centred on the middle of a long side and on the rim's slope", async () => {
+      const result = await generateNameplate(onOval);
+
+      if (!result.ok) throw new Error(result.error.message);
+      const verts = vertices(result.mesh);
+      const y = verts.map((v) => v[1]);
+      expect(Math.min(...y) + Math.max(...y)).toBeCloseTo(0, 3);
+      expect(Math.min(...verts.map((v) => v[0]))).toBeGreaterThan(0);
+      // The base is 21 mm from its axis at the middle of a long side and 37.5 mm at an end.
+      expect(Math.max(...verts.map((v) => v[0]))).toBeLessThan(21 + 1.2);
+      // The back face runs from z = 2 ± 1.6 sin(slope), so it's centred halfway up the 4 mm rim.
+      const z = backFaceVertices(result.mesh, ovalRim(dims)).map((v) => v[2]);
+      expect((Math.min(...z) + Math.max(...z)) / 2).toBeCloseTo(2, 3);
+    });
+
+    it("measures the plate's length along the rim's centreline", async () => {
+      const result = await generateNameplate(onOval);
+
+      if (!result.ok) throw new Error(result.error.message);
+      // Mid-height vertices on the back face lie on the centreline; the furthest one is the plate's tip.
+      const tips = vertices(result.mesh)
+        .filter(([x, y, z]) => Math.abs(z - 2) < 1e-4 && Math.abs(Math.hypot(x / centreX, y / centreY) - 1) < 1e-4)
+        .map(([x, y]) => Math.abs(Math.atan2(y / centreY, x / centreX)));
+      expect(tips.length).toBeGreaterThan(2);
+      expect(ellipseArc(centreX, centreY, Math.max(...tips))).toBeCloseTo(result.report.length / 2, 2);
+    });
+
+    it("reports its arc as its share of the centreline's perimeter", async () => {
+      const result = await generateNameplate(onOval);
+
+      if (!result.ok) throw new Error(result.error.message);
+      // Ramanujan's approximation of an ellipse's perimeter.
+      const [a, b] = [centreX, centreY];
+      const perimeter = Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
+      expect(result.report.arcDegrees).toBeCloseTo((result.report.length / perimeter) * 360, 2);
+    });
+
+    it("builds the same plate on a round base and on an oval one that is round", async () => {
+      const round = await generateNameplate({ ...kantor, base: { preset: "40" } });
+      const circular = await generateNameplate({ ...kantor, base: { preset: "40", bottomWidth: 40 } });
+
+      if (!round.ok || !circular.ok) throw new Error("expected both plates to generate");
+      expect(circular.mesh.positions).toEqual(round.mesh.positions);
+    });
+
+    it("refuses a name that would reach more than 180° around the rim", async () => {
+      const result = await generateNameplate({ ...onOval, name: "Pedro Kantor, Chapter Master of the Crimson Fists of Rynn" });
+
+      if (result.ok) throw new Error("expected an error");
+      expect(result.error.kind).toBe("arc-too-large");
+      expect(result.error.message).toMatch(/cap height/i);
+    });
+
+    it.each([
+      { problem: "a width longer than the diameter", base: { preset: "75x42" as const, bottomWidth: 80 } },
+      { problem: "a zero width", base: { preset: "75x42" as const, bottomWidth: 0 } },
+      { problem: "a rim that leaves no top face across the width", base: { preset: "75x42" as const, bottomWidth: 2.5 } },
+    ])("an oval base with $problem", async ({ base }) => {
+      const result = await generateNameplate({ ...kantor, base });
+
+      if (result.ok) throw new Error("expected an error");
+      expect(result.error.kind).toBe("invalid-base-profile");
     });
   });
 
@@ -189,3 +290,12 @@ describe("generateNameplate", () => {
     expect(rim.filter((p) => Math.abs(p.out - 1.0) < 1e-3).length).toBeGreaterThan(100);
   });
 });
+
+/** Length of the ellipse (p cos t, q sin t) from t = 0 to t = end, by Simpson's rule. */
+function ellipseArc(p: number, q: number, end: number): number {
+  const steps = 2000;
+  const speed = (t: number) => Math.hypot(p * Math.sin(t), q * Math.cos(t));
+  let sum = speed(0) + speed(end);
+  for (let i = 1; i < steps; i++) sum += speed((i * end) / steps) * (i % 2 ? 4 : 2);
+  return (sum * end) / steps / 3;
+}

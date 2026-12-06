@@ -11,6 +11,23 @@ test("opens Pedro Kantor's nameplate from a link", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("26.7 mm");
 });
 
+test("opens the 75 × 42 mm oval base from a link, measured along its axes", async ({ page }) => {
+  await page.goto("?name=Pedro+Kantor&base=75x42");
+
+  await expect(page.getByLabel("Base", { exact: true })).toHaveValue("75x42");
+  // The CLI reports 26.7 mm for the same plate, which is 52.6° of the oval's centreline.
+  await expect(page.getByRole("status")).toContainText("52.6°");
+  await expect(page.getByRole("status")).toContainText("26.7 mm");
+  // An oval is measured by length and width, not by diameter.
+  await expect(page.getByLabel("Bottom length (mm)")).toHaveAttribute("placeholder", "75");
+  await expect(page.getByLabel("Bottom width (mm)")).toHaveAttribute("placeholder", "42");
+  await expect(page.getByLabel("Top length (mm)")).toHaveAttribute("placeholder", "72");
+
+  await page.getByLabel("Bottom width (mm)").fill("41.6");
+  await expect(page).toHaveURL(/base=75x42.*bottom-width=41\.6/);
+  await expect(page.getByRole("button", { name: "Download STL" })).toBeEnabled();
+});
+
 test("keeps the link in step with the settings", async ({ page }) => {
   await page.goto("?name=Pedro+Kantor&base=32");
   await expect(page.getByRole("status")).toContainText("99.6°");
