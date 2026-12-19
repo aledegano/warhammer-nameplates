@@ -27,7 +27,7 @@ export interface BaseProfile {
  */
 export const PRESET_IDS = [
   "25", "28.5", "32", "40", "50", "60", "80", "90", "100", "130", "160",
-  "75x42", "90x52", "120x92", "170x105",
+  "75x42", "90x52", "120x92", "150x95", "170x109",
 ] as const;
 
 export type PresetId = (typeof PRESET_IDS)[number];
@@ -48,7 +48,8 @@ export const BASE_PRESETS: Record<PresetId, BaseProfile> = {
   "75x42": { bottomDiameter: 75, bottomWidth: 42 },
   "90x52": { bottomDiameter: 90, bottomWidth: 52 },
   "120x92": { bottomDiameter: 120, bottomWidth: 92 },
-  "170x105": { bottomDiameter: 170, bottomWidth: 105 },
+  "150x95": { bottomDiameter: 150, bottomWidth: 95 },
+  "170x109": { bottomDiameter: 170, bottomWidth: 109 },
 };
 
 export interface NameplateSizes {

@@ -43,7 +43,7 @@ Load the STL into your slicer (Chitubox, Lychee, …), orient it and add support
 
 ### Bases
 
-`--base` picks a preset by nominal size. Round bases go by diameter: `25`, `28.5`, `32`, `40`, `50`, `60`, `80`, `90`, `100`, `130`, `160`. Oval bases go by their axes: `75x42`, `90x52`, `120x92`, `170x105`.
+`--base` picks a preset by nominal size. Round bases go by diameter: `25`, `28.5`, `32`, `40`, `50`, `60`, `80`, `90`, `100`, `130`, `160`. Oval bases go by their axes: `75x42`, `90x52`, `120x92`, `150x95`, `170x109`.
 
 Every base is 4 mm tall, and its rim comes in 1.5 mm all round, so its top is 3 mm across less than its bottom: a 32 mm base has a 29 mm top. That holds for oval bases too, along both axes: the 75 × 42 mm oval has a 72 × 39 mm top.
 
