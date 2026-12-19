@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { BASE_HEIGHT, RIM_INSET, type BaseProfile, type NameplateMesh } from "../../src/nameplate";
+import { BASE_HEIGHT, RIM_INSET, type BaseProfile, type CentreOn, type NameplateMesh } from "../../src/nameplate";
 
 // Painted look: a stone-grey strip with gold raised letters.
 const PLATE_COLOUR = 0x828b8f;
@@ -12,20 +12,24 @@ const BASE_SEGMENTS = 160;
 interface Props {
   mesh: NameplateMesh | undefined;
   base: BaseProfile;
+  /** Which axis of an oval base the plate is centred on, so the base can be turned to meet it. */
+  centreOn: CentreOn;
   /** Which base preset is chosen; picking another one resets the view to fit it. */
   preset: string;
 }
 
 /**
  * A stand-in base standing on z with its bottom face at z = 0: a frustum whose top is inset evenly from its
- * bottom, with an elliptical outline for an oval base. An oval's long axis lies along y, like the plate expects.
+ * bottom, with an elliptical outline for an oval base. The plate sits on +x, so an oval lies with the axis the
+ * plate is centred on along x, as the core builds it.
  */
-function frustumGeometry({ bottomDiameter, bottomWidth = bottomDiameter }: BaseProfile) {
+function frustumGeometry({ bottomDiameter, bottomWidth = bottomDiameter }: BaseProfile, centreOn: CentreOn) {
+  const [alongX, alongY] = centreOn === "long-axis" ? [bottomDiameter, bottomWidth] : [bottomWidth, bottomDiameter];
   const [positions, index]: [number[], number[]] = [[], []];
   const ring = (z: number, shrink: number) => {
     for (let i = 0; i < BASE_SEGMENTS; i++) {
       const angle = (i / BASE_SEGMENTS) * 2 * Math.PI;
-      positions.push((bottomWidth / 2 - shrink) * Math.cos(angle), (bottomDiameter / 2 - shrink) * Math.sin(angle), z);
+      positions.push((alongX / 2 - shrink) * Math.cos(angle), (alongY / 2 - shrink) * Math.sin(angle), z);
     }
   };
   // Own vertices for the side and each cap, so the side shades smoothly and the edges stay crisp.
@@ -54,7 +58,7 @@ function frustumGeometry({ bottomDiameter, bottomWidth = bottomDiameter }: BaseP
 }
 
 /** The nameplate on a stand-in base, seen from the plate's side (+x) and slightly above. Base axis is +z. */
-export function Preview({ mesh, base, preset }: Props) {
+export function Preview({ mesh, base, centreOn, preset }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const scene = useRef<{ plate: THREE.Mesh; base: THREE.Mesh; frame: (diameter: number) => void }>(undefined);
 
@@ -152,10 +156,10 @@ export function Preview({ mesh, base, preset }: Props) {
     if (!current || !(base.bottomDiameter > 2 * RIM_INSET && (base.bottomWidth ?? base.bottomDiameter) > 2 * RIM_INSET)) {
       return;
     }
-    const geometry = frustumGeometry(base);
+    const geometry = frustumGeometry(base, centreOn);
     current.base.geometry.dispose();
     current.base.geometry = geometry;
-  }, [base.bottomDiameter, base.bottomWidth]);
+  }, [base.bottomDiameter, base.bottomWidth, centreOn]);
 
   // Frame on the first drawable base and again whenever another preset is picked; other settings changes, measured
   // dimensions included, keep the reader's orbit and zoom.

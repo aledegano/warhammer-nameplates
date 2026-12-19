@@ -27,6 +27,26 @@ test("opens the 75 × 42 mm oval base from a link, measured along its axes", asy
   await expect(page.getByRole("button", { name: "Download STL" })).toBeEnabled();
 });
 
+test("centres the plate on either axis of an oval base, and keeps the choice in the link", async ({ page }) => {
+  await page.goto("?name=Pedro+Kantor&base=32");
+  // A round base has no axes to choose between.
+  await expect(page.getByLabel("Centre the plate on")).toBeHidden();
+
+  await page.getByLabel("Base", { exact: true }).selectOption("75x42");
+  const axis = page.getByLabel("Centre the plate on");
+  await expect(axis).toHaveValue("short-axis");
+  await expect(page).not.toHaveURL(/centre-on/);
+
+  await axis.selectOption("long-axis");
+  await expect(page).toHaveURL(/centre-on=long-axis/);
+  // The plate is as long on an end as on a long side, and takes the same share of the centreline.
+  await expect(page.getByRole("status")).toContainText("52.6°");
+  await expect(page.getByRole("button", { name: "Download STL" })).toBeEnabled();
+
+  await page.reload();
+  await expect(page.getByLabel("Centre the plate on")).toHaveValue("long-axis");
+});
+
 test("keeps the link in step with the settings", async ({ page }) => {
   await page.goto("?name=Pedro+Kantor&base=32");
   await expect(page.getByRole("status")).toContainText("100.4°");
