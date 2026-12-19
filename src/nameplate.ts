@@ -1,7 +1,6 @@
 import Module, { type CrossSection, type ManifoldToplevel, type SimplePolygon } from "manifold-3d";
 import { parse, type Font, type PathCommand } from "opentype.js/dist/opentype.mjs";
 
-export type PresetId = "25" | "32" | "40" | "75x42";
 
 /** Every base is this tall, in mm, whatever its size or outline. */
 export const BASE_HEIGHT = 4;
@@ -22,11 +21,34 @@ export interface BaseProfile {
   bottomWidth?: number;
 }
 
+/**
+ * Every preset's id, smallest round base first and oval bases last. List presets from here rather than with
+ * Object.keys(BASE_PRESETS), which puts integer-like keys such as "25" before "28.5" whatever order they were written in.
+ */
+export const PRESET_IDS = [
+  "25", "28.5", "32", "40", "50", "60", "80", "90", "100", "130", "160",
+  "75x42", "90x52", "120x92", "170x105",
+] as const;
+
+export type PresetId = (typeof PRESET_IDS)[number];
+
+/** Standard bases: a round one is named by its diameter, an oval one by its axes. */
 export const BASE_PRESETS: Record<PresetId, BaseProfile> = {
   "25": { bottomDiameter: 25 },
+  "28.5": { bottomDiameter: 28.5 },
   "32": { bottomDiameter: 32 },
   "40": { bottomDiameter: 40 },
+  "50": { bottomDiameter: 50 },
+  "60": { bottomDiameter: 60 },
+  "80": { bottomDiameter: 80 },
+  "90": { bottomDiameter: 90 },
+  "100": { bottomDiameter: 100 },
+  "130": { bottomDiameter: 130 },
+  "160": { bottomDiameter: 160 },
   "75x42": { bottomDiameter: 75, bottomWidth: 42 },
+  "90x52": { bottomDiameter: 90, bottomWidth: 52 },
+  "120x92": { bottomDiameter: 120, bottomWidth: 92 },
+  "170x105": { bottomDiameter: 170, bottomWidth: 105 },
 };
 
 export interface NameplateSizes {

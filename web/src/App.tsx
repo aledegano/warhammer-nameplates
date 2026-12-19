@@ -4,6 +4,7 @@ import {
   BASE_HEIGHT,
   BASE_PRESETS,
   DEFAULT_SIZES,
+  PRESET_IDS,
   RIM_INSET,
   type BaseProfile,   type NameplateSizes,
   type PresetId,
@@ -104,7 +105,7 @@ export function App() {
             value={settings.preset}
             onChange={(event) => update(() => ({ preset: event.target.value as PresetId }))}
           >
-            {(Object.keys(BASE_PRESETS) as PresetId[]).map((id) => (
+            {PRESET_IDS.map((id) => (
               <option key={id} value={id}>
                 {presetLabel(id)}
               </option>
