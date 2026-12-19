@@ -1,5 +1,9 @@
 import { readFileSync } from "node:fs";
-import type { NameplateMesh } from "../src/nameplate.js";
+import { BASE_HEIGHT, RIM_INSET, type NameplateMesh } from "../src/nameplate.js";
+
+// Every base's rim has the same slope.
+const SLANT = Math.hypot(RIM_INSET, BASE_HEIGHT);
+const [SIN, COS] = [BASE_HEIGHT / SLANT, RIM_INSET / SLANT];
 
 export const cinzel = (): ArrayBuffer => {
   const bytes = readFileSync(new URL("../fonts/cinzel/Cinzel.ttf", import.meta.url));
@@ -21,22 +25,14 @@ export const angularExtent = (mesh: NameplateMesh): number => {
 };
 
 /**
- * Each vertex in rim coordinates for a base with the given dimensions:
+ * Each vertex in rim coordinates for a round base with the given bottom diameter:
  * `out` is the signed distance outward from the rim's cone, `up` the distance up the slope from the bottom edge.
  */
-export const rimCoordinates = (
-  mesh: NameplateMesh,
-  base: { bottomDiameter: number; topDiameter: number; height: number },
-) => {
-  const bottomRadius = base.bottomDiameter / 2;
-  const inset = (base.bottomDiameter - base.topDiameter) / 2;
-  const slant = Math.hypot(inset, base.height);
+export const rimCoordinates = (mesh: NameplateMesh, bottomDiameter: number) => {
+  const bottomRadius = bottomDiameter / 2;
   return vertices(mesh).map(([x, y, z]) => {
     const r = Math.hypot(x, y);
-    return {
-      out: ((r - bottomRadius) * base.height + z * inset) / slant,
-      up: ((bottomRadius - r) * inset + z * base.height) / slant,
-    };
+    return { out: (r - bottomRadius) * SIN + z * COS, up: (bottomRadius - r) * COS + z * SIN };
   });
 };
 
@@ -44,17 +40,14 @@ export const rimCoordinates = (
 export type RimSurface = (x: number, y: number, z: number) => { out: number; outward: [number, number, number] };
 
 /** A round base's rim: a cone frustum around the z axis. */
-export const roundRim = (base: { bottomDiameter: number; topDiameter: number; height: number }): RimSurface => {
-  const bottomRadius = base.bottomDiameter / 2;
-  const inset = (base.bottomDiameter - base.topDiameter) / 2;
-  const slant = Math.hypot(inset, base.height);
+export const roundRim = (bottomDiameter: number): RimSurface => {
+  const bottomRadius = bottomDiameter / 2;
   return (x, y, z) => {
     const r = Math.hypot(x, y);
     const angle = Math.atan2(y, x);
     return {
-      out: ((r - bottomRadius) * base.height + z * inset) / slant,
-      // Horizontal part height/slant, vertical part inset/slant.
-      outward: [(Math.cos(angle) * base.height) / slant, (Math.sin(angle) * base.height) / slant, inset / slant],
+      out: (r - bottomRadius) * SIN + z * COS,
+      outward: [Math.cos(angle) * SIN, Math.sin(angle) * SIN, COS],
     };
   };
 };
@@ -64,25 +57,17 @@ export const roundRim = (base: { bottomDiameter: number; topDiameter: number; he
  * one. Distances are first-order, which is exact on the surface and accurate to a few hundredths of a millimetre
  * within a millimetre or so of it.
  */
-export const ovalRim = (base: {
-  bottomDiameter: number;
-  topDiameter: number;
-  bottomWidth: number;
-  height: number;
-}): RimSurface => {
-  const inset = (base.bottomDiameter - base.topDiameter) / 2;
-  const slant = Math.hypot(inset, base.height);
-  const [sin, cos] = [base.height / slant, inset / slant];
+export const ovalRim = (base: { bottomDiameter: number; bottomWidth: number }): RimSurface => {
   return (x, y, z) => {
-    const short = base.bottomWidth / 2 - (z / base.height) * inset;
-    const long = base.bottomDiameter / 2 - (z / base.height) * inset;
+    const short = base.bottomWidth / 2 - (z / BASE_HEIGHT) * RIM_INSET;
+    const long = base.bottomDiameter / 2 - (z / BASE_HEIGHT) * RIM_INSET;
     const ratio = Math.hypot(x / short, y / long);
     const [gradX, gradY] = [x / short ** 2, y / long ** 2];
     const gradient = Math.hypot(gradX, gradY) / ratio;
     const horizontal = Math.hypot(gradX, gradY);
     return {
-      out: ((ratio - 1) / gradient) * sin,
-      outward: [(gradX / horizontal) * sin, (gradY / horizontal) * sin, cos],
+      out: ((ratio - 1) / gradient) * SIN,
+      outward: [(gradX / horizontal) * SIN, (gradY / horizontal) * SIN, COS],
     };
   };
 };
@@ -111,10 +96,8 @@ export const backFaceVertices = (mesh: NameplateMesh, rim: RimSurface): [number,
   return found;
 };
 
-export const backFaceDistances = (
-  mesh: NameplateMesh,
-  base: { bottomDiameter: number; topDiameter: number; height: number },
-): number[] => backFaceDistancesOn(mesh, roundRim(base));
+export const backFaceDistances = (mesh: NameplateMesh, bottomDiameter: number): number[] =>
+  backFaceDistancesOn(mesh, roundRim(bottomDiameter));
 
 // Every directed edge must appear exactly once, and its reverse exactly once.
 export const isWatertight = (mesh: NameplateMesh): boolean => {

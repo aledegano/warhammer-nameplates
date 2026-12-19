@@ -6,8 +6,8 @@ test("opens Pedro Kantor's nameplate from a link", async ({ page }) => {
 
   await expect(page.getByLabel("Name")).toHaveValue("Pedro Kantor");
   await expect(page.getByLabel("Base", { exact: true })).toHaveValue("32");
-  // The CLI reports 26.7 mm and 99.6° for the same plate.
-  await expect(page.getByRole("status")).toContainText("99.6°");
+  // The CLI reports 26.7 mm and 100.4° for the same plate.
+  await expect(page.getByRole("status")).toContainText("100.4°");
   await expect(page.getByRole("status")).toContainText("26.7 mm");
 });
 
@@ -21,7 +21,6 @@ test("opens the 75 × 42 mm oval base from a link, measured along its axes", asy
   // An oval is measured by length and width, not by diameter.
   await expect(page.getByLabel("Bottom length (mm)")).toHaveAttribute("placeholder", "75");
   await expect(page.getByLabel("Bottom width (mm)")).toHaveAttribute("placeholder", "42");
-  await expect(page.getByLabel("Top length (mm)")).toHaveAttribute("placeholder", "72");
 
   await page.getByLabel("Bottom width (mm)").fill("41.6");
   await expect(page).toHaveURL(/base=75x42.*bottom-width=41\.6/);
@@ -30,20 +29,20 @@ test("opens the 75 × 42 mm oval base from a link, measured along its axes", asy
 
 test("keeps the link in step with the settings", async ({ page }) => {
   await page.goto("?name=Pedro+Kantor&base=32");
-  await expect(page.getByRole("status")).toContainText("99.6°");
+  await expect(page.getByRole("status")).toContainText("100.4°");
 
   await page.getByLabel("Cap height").fill("1.6");
 
   await expect(page).toHaveURL(/cap-height=1\.6/);
   // Smaller capitals make a shorter plate.
-  await expect(page.getByRole("status")).not.toContainText("99.6°");
+  await expect(page.getByRole("status")).not.toContainText("100.4°");
   const arc = Number((await page.getByRole("status").textContent())?.match(/([\d.]+)°/)?.[1]);
-  expect(arc).toBeLessThan(99.6);
+  expect(arc).toBeLessThan(100.4);
 });
 
 test("downloads the plate as a printable STL", async ({ page }) => {
   await page.goto("?name=Pedro+Kantor&base=32");
-  await expect(page.getByRole("status")).toContainText("99.6°");
+  await expect(page.getByRole("status")).toContainText("100.4°");
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -74,7 +73,7 @@ test("downloads the plate as a printable STL", async ({ page }) => {
 
 test("explains why a name is refused and blocks the download", async ({ page }) => {
   await page.goto("?name=Pedro+Kantor&base=32");
-  await expect(page.getByRole("status")).toContainText("99.6°");
+  await expect(page.getByRole("status")).toContainText("100.4°");
 
   await page.getByLabel("Name").fill("Pedro Kantor, Chapter Master of the Crimson Fists");
 
@@ -85,14 +84,14 @@ test("explains why a name is refused and blocks the download", async ({ page }) 
 
 test("only downloads a plate built from the current settings", async ({ page }) => {
   await page.goto("?name=Pedro+Kantor&base=32");
-  await expect(page.getByRole("status")).toContainText("99.6°");
+  await expect(page.getByRole("status")).toContainText("100.4°");
   const downloadButton = page.getByRole("button", { name: "Download STL" });
 
   await page.getByLabel("Name").fill("Kantor");
 
   // Until the new plate is built, the shown plate is still Pedro Kantor's.
   await expect(downloadButton).toBeDisabled();
-  await expect(page.getByRole("status")).not.toContainText("99.6°");
+  await expect(page.getByRole("status")).not.toContainText("100.4°");
   await expect(downloadButton).toBeEnabled();
   const [download] = await Promise.all([page.waitForEvent("download"), downloadButton.click()]);
   expect(download.suggestedFilename()).toBe("kantor.stl");
@@ -133,33 +132,33 @@ test("says so when the worker fails to start", async ({ page }) => {
 test("drops nonsensical numbers from a link in favour of their defaults", async ({ page }) => {
   await page.goto("?name=Pedro+Kantor&base=32&strip-height=-1");
 
-  await expect(page.getByRole("status")).toContainText("99.6°");
+  await expect(page.getByRole("status")).toContainText("100.4°");
   await expect(page.getByLabel("Strip height (mm)")).toHaveValue("");
   await expect(page).not.toHaveURL(/strip-height/);
 });
 
 test("drops a measurement that doesn't fit the preset but keeps the rest of the link", async ({ page }) => {
-  // A 29.5 mm bottom is fine on its own, but not under the 32 mm preset's 29.5 mm top.
-  await page.goto("?name=Pedro+Kantor&base=32&bottom-diameter=29.5&cap-height=2");
+  // A 40 mm long axis is fine on its own, but not under the 75 × 42 mm preset's 42 mm short axis.
+  await page.goto("?name=Pedro+Kantor&base=75x42&bottom-diameter=40&cap-height=2");
 
-  await expect(page.getByRole("status")).toContainText("99.6°");
-  await expect(page.getByLabel("Bottom diameter (mm)")).toHaveValue("");
+  await expect(page.getByRole("status")).toContainText("52.6°");
+  await expect(page.getByLabel("Bottom length (mm)")).toHaveValue("");
   await expect(page.getByLabel("Cap height (mm)")).toHaveValue("2");
 });
 
 test("shows a field's default while it has a value, and gets back to it", async ({ page }) => {
   await page.goto("?name=Pedro+Kantor&base=32");
-  await expect(page.getByRole("status")).toContainText("99.6°");
+  await expect(page.getByRole("status")).toContainText("100.4°");
   const reset = page.getByRole("button", { name: "use default 2" });
   await expect(reset).toBeHidden();
 
   await page.getByLabel("Cap height").fill("1.6");
-  await expect(page.getByRole("status")).not.toContainText("99.6°");
+  await expect(page.getByRole("status")).not.toContainText("100.4°");
   await expect(reset).toHaveAccessibleDescription("Cap height (mm)");
   await reset.click();
 
   await expect(page.getByLabel("Cap height")).toHaveValue("");
   await expect(page).not.toHaveURL(/cap-height/);
-  await expect(page.getByRole("status")).toContainText("99.6°");
+  await expect(page.getByRole("status")).toContainText("100.4°");
   await expect(reset).toBeHidden();
 });

@@ -2,9 +2,11 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import {
+  BASE_HEIGHT,
   BASE_PRESETS,
   DEFAULT_SIZES,
   generateNameplate,
+  RIM_INSET,
   type NameplateRequest,
   type NameplateSizes,
   type PresetId,
@@ -13,23 +15,19 @@ import { stlFileName, toStl } from "./stl.js";
 
 const DEFAULT_FONT = new URL("../fonts/cinzel/Cinzel.ttf", import.meta.url);
 
-const presetList = Object.entries(BASE_PRESETS)
-  .map(([id, p]) => `${id} (${p.bottomWidth ? `${p.bottomDiameter}×${p.bottomWidth}` : p.bottomDiameter}/${p.topDiameter}/${p.height})`)
-  .join(", ");
+const presetList = Object.keys(BASE_PRESETS).join(", ");
 
 const HELP = `Usage: nameplate <name> [options]
 
 Writes an STL nameplate that sits on the rim of a round or oval base. All sizes in mm.
-An oval base is measured along its axes: its diameters are along the long axis, and the
+Every base is ${BASE_HEIGHT} mm tall, and its top is ${2 * RIM_INSET} mm across less than its bottom.
+An oval base is measured along its axes: its diameter is along the long axis, and the
 plate goes in the middle of a long side.
 
 Base:
-  --base <preset>            Preset base: ${presetList} as bottom/top/height.
-                             Presets are approximate; measure your base for a tight fit.
+  --base <preset>            Preset base: ${presetList}
   --bottom-diameter <mm>     Measured bottom diameter, or length of an oval's long axis (overrides the preset)
-  --top-diameter <mm>        Measured top diameter, or length of an oval's long axis (overrides the preset)
   --bottom-width <mm>        Measured length of an oval's short axis at the bottom (makes the base oval)
-  --height <mm>              Measured base height (overrides the preset)
 
 Plate:
   --strip-height <mm>        Strip height along the rim's slope (default ${DEFAULT_SIZES.stripHeight})
@@ -53,9 +51,7 @@ const sizeFlags: Record<string, keyof NameplateSizes> = {
 };
 const profileFlags = {
   "bottom-diameter": "bottomDiameter",
-  "top-diameter": "topDiameter",
   "bottom-width": "bottomWidth",
-  height: "height",
 } as const;
 
 const { values, positionals } = parseArgs({

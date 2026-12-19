@@ -3,27 +3,30 @@ import { parse, type Font, type PathCommand } from "opentype.js/dist/opentype.mj
 
 export type PresetId = "25" | "32" | "40" | "75x42";
 
+/** Every base is this tall, in mm, whatever its size or outline. */
+export const BASE_HEIGHT = 4;
 /**
- * Shape of a base: diameters of the bottom and top faces and the height between them, in mm.
- * An oval base is described by its long axis, as the diameters, plus the length of its short axis. The rim
- * slopes the same way all round, so the top face is smaller than the bottom by the same inset on both axes.
+ * How far in, in mm, the rim brings the top face's edge from the bottom face's, on every side of every base: the
+ * top is 3 mm across less than the bottom, along both axes of an oval base.
+ */
+export const RIM_INSET = 1.5;
+
+/**
+ * Shape of a base, in mm, given by its bottom face: the rim rises BASE_HEIGHT from it and comes in RIM_INSET all
+ * round. An oval base is described by its long axis, as the diameter, plus the length of its short axis.
  */
 export interface BaseProfile {
   /** Across the bottom face; for an oval base, along its long axis. */
   bottomDiameter: number;
-  /** Across the top face; for an oval base, along its long axis. */
-  topDiameter: number;
-  height: number;
   /** Along the short axis of an oval base's bottom face. Absent for a round base. */
   bottomWidth?: number;
 }
 
-// Approximate figures pieced together from hobbyist sources; replace with caliper measurements.
 export const BASE_PRESETS: Record<PresetId, BaseProfile> = {
-  "25": { bottomDiameter: 25, topDiameter: 23, height: 4 },
-  "32": { bottomDiameter: 32, topDiameter: 29.5, height: 4 },
-  "40": { bottomDiameter: 40, topDiameter: 37, height: 4 },
-  "75x42": { bottomDiameter: 75, topDiameter: 72, height: 4, bottomWidth: 42 },
+  "25": { bottomDiameter: 25 },
+  "32": { bottomDiameter: 32 },
+  "40": { bottomDiameter: 40 },
+  "75x42": { bottomDiameter: 75, bottomWidth: 42 },
 };
 
 export interface NameplateSizes {
@@ -49,7 +52,7 @@ export const DEFAULT_SIZES: NameplateSizes = {
 
 export interface NameplateRequest {
   name: string;
-  /** A preset, a full profile, or a preset with some dimensions overridden. */
+  /** A preset, a measured profile, or a preset with some dimensions overridden. */
   base: { preset?: PresetId } & Partial<BaseProfile>;
   /** TTF/OTF font file contents. */
   font: ArrayBuffer;
@@ -194,20 +197,16 @@ export function checkDimensions(
 
 /** The preset's profile with any measured dimensions applied, or why it isn't a usable base. */
 function resolveProfile({ preset, ...overrides }: NameplateRequest["base"]): BaseProfile | string {
-  const { bottomDiameter, topDiameter, height, bottomWidth } = { ...(preset ? BASE_PRESETS[preset] : {}), ...overrides };
-  if (bottomDiameter === undefined || topDiameter === undefined || height === undefined) {
-    return "give a preset, or all of bottom diameter, top diameter and height";
-  }
-  if (!(bottomDiameter > 0 && topDiameter > 0 && height > 0 && (bottomWidth === undefined || bottomWidth > 0))) {
-    return "dimensions must be positive";
-  }
-  if (topDiameter >= bottomDiameter) return "the top diameter must be smaller than the bottom diameter";
-  if (bottomWidth === undefined) return { bottomDiameter, topDiameter, height };
+  const { bottomDiameter, bottomWidth } = { ...(preset ? BASE_PRESETS[preset] : {}), ...overrides };
+  if (bottomDiameter === undefined) return "give a preset or a bottom diameter";
+  if (!(bottomDiameter > 0 && (bottomWidth === undefined || bottomWidth > 0))) return "dimensions must be positive";
+  if (bottomDiameter <= 2 * RIM_INSET) return `the rim's slope leaves no top face on a ${bottomDiameter} mm base`;
+  if (bottomWidth === undefined) return { bottomDiameter };
   if (bottomWidth > bottomDiameter) {
     return "the bottom width must not exceed the bottom diameter, which is the long axis of an oval base";
   }
-  if (bottomWidth <= bottomDiameter - topDiameter) return "the rim's slope leaves no top face on the short axis";
-  return { bottomDiameter, topDiameter, height, bottomWidth };
+  if (bottomWidth <= 2 * RIM_INSET) return "the rim's slope leaves no top face on the short axis";
+  return { bottomDiameter, bottomWidth };
 }
 
 function checkSizes(sizes: NameplateSizes): string | undefined {
@@ -251,10 +250,9 @@ function readFont(bytes: ArrayBuffer): Font | undefined {
  * for a round base, an ellipse for an oval one.
  */
 function rimGeometry(profile: BaseProfile) {
-  const inset = (profile.bottomDiameter - profile.topDiameter) / 2;
-  const slant = Math.hypot(inset, profile.height);
-  const sin = profile.height / slant;
-  const cos = inset / slant;
+  const slant = Math.hypot(RIM_INSET, BASE_HEIGHT);
+  const sin = BASE_HEIGHT / slant;
+  const cos = RIM_INSET / slant;
   const halfway = (slant / 2) * cos;
   // The ellipse's semi-axes: p along x, q along y. The plate sits on +x, so the long axis runs along y.
   const p = (profile.bottomWidth ?? profile.bottomDiameter) / 2 - halfway;

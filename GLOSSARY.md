@@ -17,18 +17,18 @@ A base whose outline is an ellipse, measured along its **Axes**: the long axis (
 _Avoid_: Elliptical base (use only for the geometry), oblong
 
 **Axes**:
-The two lengths across an oval base through its centre, the long axis and the short axis. A round base has one diameter instead. In a **Base Profile** the diameters are along the long axis, and the width is along the short one.
+The two lengths across an oval base through its centre, the long axis and the short axis. A round base has one diameter instead. In a **Base Profile** the diameter is along the long axis, and the width is along the short one.
 
 **Rim**:
 The sloped outer side of a base, where a nameplate is glued.
 _Avoid_: Edge, side
 
 **Base Profile**:
-The shape of a base given by its top diameter, bottom diameter and height, plus its bottom width if it is oval; the rim's slope follows from these.
+The shape of a base given by its bottom diameter, plus its bottom width if it is oval. Every base is 4 mm tall and its top is 3 mm across less than its bottom, along both axes of an oval base, so every rim has the same slope.
 _Avoid_: Base size (that is only the nominal diameter)
 
 **Base Preset**:
-A named, approximate base profile for a standard nominal size (e.g. 32 mm), used when no measured profile is supplied.
+A named base profile for a standard nominal size (e.g. 32 mm), used when no measured profile is supplied.
 
 **Model**:
 A single painted Warhammer miniature that a nameplate identifies, e.g. Pedro Kantor.

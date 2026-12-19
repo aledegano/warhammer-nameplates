@@ -2,7 +2,14 @@
 // A small orthographic z-buffer renderer, so the images need no 3D software to reproduce.
 import { readFileSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
-import { BASE_PRESETS, generateNameplate, type BaseProfile, type NameplateMesh } from "../src/nameplate.js";
+import {
+  BASE_HEIGHT,
+  BASE_PRESETS,
+  generateNameplate,
+  RIM_INSET,
+  type BaseProfile,
+  type NameplateMesh,
+} from "../src/nameplate.js";
 
 type Vec3 = [number, number, number];
 type Triangle = { vertices: [Vec3, Vec3, Vec3]; colour: Vec3 };
@@ -53,8 +60,7 @@ function meshTriangles(mesh: NameplateMesh): Triangle[] {
 }
 
 /** A stand-in base: the rim's frustum and its top face; an oval base has its long axis along y. */
-function baseTriangles({ bottomDiameter, topDiameter, bottomWidth = bottomDiameter, height }: BaseProfile): Triangle[] {
-  const inset = (bottomDiameter - topDiameter) / 2;
+function baseTriangles({ bottomDiameter, bottomWidth = bottomDiameter }: BaseProfile): Triangle[] {
   const ring = (shrink: number, z: number, angle: number): Vec3 => [
     (bottomWidth / 2 - shrink) * Math.cos(angle),
     (bottomDiameter / 2 - shrink) * Math.sin(angle),
@@ -64,11 +70,11 @@ function baseTriangles({ bottomDiameter, topDiameter, bottomWidth = bottomDiamet
   for (let i = 0; i < BASE_SEGMENTS; i++) {
     const [a, b] = [i, i + 1].map((k) => (k / BASE_SEGMENTS) * 2 * Math.PI) as [number, number];
     const [b0, b1] = [ring(0, 0, a), ring(0, 0, b)];
-    const [t0, t1] = [ring(inset, height, a), ring(inset, height, b)];
+    const [t0, t1] = [ring(RIM_INSET, BASE_HEIGHT, a), ring(RIM_INSET, BASE_HEIGHT, b)];
     triangles.push(
       { vertices: [b0, b1, t1], colour: BASE_COLOUR },
       { vertices: [b0, t1, t0], colour: BASE_COLOUR },
-      { vertices: [[0, 0, height], t0, t1], colour: BASE_COLOUR },
+      { vertices: [[0, 0, BASE_HEIGHT], t0, t1], colour: BASE_COLOUR },
     );
   }
   return triangles;

@@ -1,23 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
 import cinzelUrl from "../../fonts/cinzel/Cinzel.ttf?url";
-import { BASE_PRESETS, DEFAULT_SIZES, type BaseProfile, type NameplateSizes, type PresetId } from "../../src/nameplate";
+import {
+  BASE_HEIGHT,
+  BASE_PRESETS,
+  DEFAULT_SIZES,
+  RIM_INSET,
+  type BaseProfile,   type NameplateSizes,
+  type PresetId,
+} from "../../src/nameplate";
 import { stlFileName } from "../../src/stl";
 import { NumberField } from "./NumberField";
 import { Preview } from "./Preview";
 import { madeWithCustomFont, settingsFromQuery, settingsToQuery, settingsToRequest, type Settings } from "./settings";
 import { useNameplate } from "./useNameplate";
 
-const ROUND_FIELDS: [keyof BaseProfile, string][] = [
-  ["bottomDiameter", "Bottom diameter"],
-  ["topDiameter", "Top diameter"],
-  ["height", "Height"],
-];
-// An oval base is measured along its axes: the diameters are along the long one.
+const ROUND_FIELDS: [keyof BaseProfile, string][] = [["bottomDiameter", "Bottom diameter"]];
+// An oval base is measured along its axes: the diameter is along the long one.
 const OVAL_FIELDS: [keyof BaseProfile, string][] = [
   ["bottomDiameter", "Bottom length"],
   ["bottomWidth", "Bottom width"],
-  ["topDiameter", "Top length"],
-  ["height", "Height"],
 ];
 const SIZE_FIELDS: [keyof NameplateSizes, string][] = [
   ["stripHeight", "Strip height"],
@@ -34,10 +35,8 @@ const withValue = <K extends string>(values: Partial<Record<K, number>>, key: K,
 };
 
 const presetLabel = (id: PresetId) => {
-  const { bottomDiameter, topDiameter, height, bottomWidth } = BASE_PRESETS[id];
-  return bottomWidth === undefined
-    ? `${id} mm (${bottomDiameter} / ${topDiameter} / ${height})`
-    : `${bottomDiameter} × ${bottomWidth} mm oval (${bottomDiameter} × ${bottomWidth} / ${topDiameter} / ${height})`;
+  const { bottomDiameter, bottomWidth } = BASE_PRESETS[id];
+  return bottomWidth === undefined ? `${bottomDiameter} mm` : `${bottomDiameter} × ${bottomWidth} mm oval`;
 };
 
 /** What a preset gives for a dimension; a round base's width is its diameter. */
@@ -116,7 +115,8 @@ export function App() {
         <fieldset>
           <legend>Measured base</legend>
           <p className="hint">
-            Presets are approximate. Measure your base with calipers for a tight fit.
+            Measure the bottom of your base with calipers for a tight fit. Every base is {BASE_HEIGHT} mm tall, with a
+            top {2 * RIM_INSET} mm across less than its bottom.
             {base.bottomWidth !== undefined && " Lengths are along the long axis, widths along the short one."}
           </p>
           {measuredFields.map(([field, label]) => (
