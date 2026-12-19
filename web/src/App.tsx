@@ -177,7 +177,7 @@ export function App() {
       </form>
 
       <section className="preview" aria-label="Preview">
-        <Preview mesh={refusal || failure ? undefined : plate?.mesh} base={base} />
+        <Preview mesh={refusal || failure ? undefined : plate?.mesh} base={base} preset={settings.preset} />
         {failure ? (
           <p role="alert" className="refusal">
             Couldn't build the nameplate: {failure}
