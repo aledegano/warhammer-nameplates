@@ -4,10 +4,12 @@ import { parseArgs } from "node:util";
 import {
   BASE_HEIGHT,
   BASE_PRESETS,
+  CENTRE_ON,
   DEFAULT_SIZES,
   PRESET_IDS,
   generateNameplate,
   RIM_INSET,
+  type CentreOn,
   type NameplateRequest,
   type NameplateSizes,
   type PresetId,
@@ -22,13 +24,16 @@ const HELP = `Usage: nameplate <name> [options]
 
 Writes an STL nameplate that sits on the rim of a round or oval base. All sizes in mm.
 Every base is ${BASE_HEIGHT} mm tall, and its top is ${2 * RIM_INSET} mm across less than its bottom.
-An oval base is measured along its axes: its diameter is along the long axis, and the
-plate goes in the middle of a long side.
+An oval base is measured along its axes: its diameter is along the long axis. The plate
+is centred on one of them: on the short axis it sits in the middle of a long side, and on
+the long axis at an end.
 
 Base:
   --base <preset>            Preset base: ${presetList}
   --bottom-diameter <mm>     Measured bottom diameter, or length of an oval's long axis (overrides the preset)
   --bottom-width <mm>        Measured length of an oval's short axis at the bottom (makes the base oval)
+  --centre-on <axis>         Axis of an oval base to centre the plate on: ${CENTRE_ON.join(" or ")}
+                             (default short-axis, the middle of a long side)
 
 Plate:
   --strip-height <mm>        Strip height along the rim's slope (default ${DEFAULT_SIZES.stripHeight})
@@ -59,6 +64,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     base: { type: "string" },
+    "centre-on": { type: "string" },
     font: { type: "string" },
     output: { type: "string", short: "o" },
     help: { type: "boolean", short: "h" },
@@ -88,6 +94,11 @@ if (values.base !== undefined && !(values.base in BASE_PRESETS)) {
   fail(`Unknown base preset "${values.base}". Choose one of: ${presetList}.`);
 }
 
+const centreOn = values["centre-on"] as CentreOn | undefined;
+if (centreOn !== undefined && !CENTRE_ON.includes(centreOn)) {
+  fail(`Unknown axis "${centreOn}" for --centre-on. Choose one of: ${CENTRE_ON.join(", ")}.`);
+}
+
 const base: NameplateRequest["base"] = { preset: values.base as PresetId | undefined };
 for (const [flag, key] of Object.entries(profileFlags)) {
   const value = millimetres(flag);
@@ -109,6 +120,7 @@ try {
 const result = await generateNameplate({
   name,
   base,
+  centreOn,
   sizes,
   font: font!.buffer.slice(font!.byteOffset, font!.byteOffset + font!.byteLength) as ArrayBuffer,
 });

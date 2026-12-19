@@ -65,6 +65,27 @@ it("writes a printable STL on the middle of a long side of the 75 × 42 mm oval 
   expect(maxZ).toBeLessThanOrEqual(4.5);
 }, 30_000);
 
+it("puts the plate on an end of the 75 × 42 mm oval base when centred on the long axis", async () => {
+  const out = join(mkdtempSync(join(tmpdir(), "nameplate-")), "kantor-oval-end.stl");
+
+  await run("npx", ["tsx", "src/cli.ts", "Pedro Kantor", "--base", "75x42", "--centre-on", "long-axis", "-o", out]);
+
+  const stl = readFileSync(out);
+  let maxX = -Infinity;
+  for (let t = 0; t < stl.readUInt32LE(80); t++) {
+    for (let v = 0; v < 3; v++) maxX = Math.max(maxX, stl.readFloatLE(84 + t * 50 + 12 + v * 12));
+  }
+  // The plate reaches out to the end of the base, 37.5 mm from its axis, not the 21 mm of a long side.
+  expect(maxX).toBeGreaterThan(36);
+  expect(maxX).toBeLessThan(38.7);
+}, 30_000);
+
+it("refuses an axis it doesn't know", async () => {
+  const failing = run("npx", ["tsx", "src/cli.ts", "Pedro Kantor", "--base", "75x42", "--centre-on", "major"]);
+
+  await expect(failing).rejects.toMatchObject({ code: 1, stderr: expect.stringMatching(/short-axis, long-axis/) });
+}, 30_000);
+
 it("exits non-zero with the reason when the nameplate can't be made", async () => {
   const failing = run("npx", ["tsx", "src/cli.ts", "Pedro Kantor", "--base", "32", "--strip-height", "9"]);
 

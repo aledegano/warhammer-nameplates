@@ -13,7 +13,7 @@ The plastic disc a model is glued to, identified by its nominal diameter (e.g. a
 _Avoid_: Stand, plinth (a plinth is a separate display block)
 
 **Oval Base**:
-A base whose outline is an ellipse, measured along its **Axes**: the long axis (75 mm on a 75 × 42 mm base) and the short axis (42 mm). Its rim slopes the same all round, so the top face is inset evenly. A nameplate sits in the middle of a long side.
+A base whose outline is an ellipse, measured along its **Axes**: the long axis (75 mm on a 75 × 42 mm base) and the short axis (42 mm). Its rim slopes the same all round, so the top face is inset evenly. A nameplate is centred on one of its axes, where that axis meets the rim: on the short axis it sits in the middle of a long side (the default), and on the long axis at an end.
 _Avoid_: Elliptical base (use only for the geometry), oblong
 
 **Axes**:

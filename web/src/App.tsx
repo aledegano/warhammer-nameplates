@@ -3,10 +3,12 @@ import cinzelUrl from "../../fonts/cinzel/Cinzel.ttf?url";
 import {
   BASE_HEIGHT,
   BASE_PRESETS,
+  CENTRE_ON,
   DEFAULT_SIZES,
   PRESET_IDS,
   RIM_INSET,
-  type BaseProfile,   type NameplateSizes,
+  type BaseProfile,
+  type CentreOn,   type NameplateSizes,
   type PresetId,
 } from "../../src/nameplate";
 import { stlFileName } from "../../src/stl";
@@ -21,6 +23,10 @@ const OVAL_FIELDS: [keyof BaseProfile, string][] = [
   ["bottomDiameter", "Bottom length"],
   ["bottomWidth", "Bottom width"],
 ];
+const AXIS_LABELS: Record<CentreOn, string> = {
+  "short-axis": "Short axis, the middle of a long side",
+  "long-axis": "Long axis, an end",
+};
 const SIZE_FIELDS: [keyof NameplateSizes, string][] = [
   ["stripHeight", "Strip height"],
   ["capHeight", "Cap height"],
@@ -112,6 +118,22 @@ export function App() {
             ))}
           </select>
         </div>
+        {base.bottomWidth !== undefined && (
+          <div className="field">
+            <label htmlFor="centre-on">Centre the plate on</label>
+            <select
+              id="centre-on"
+              value={settings.centreOn}
+              onChange={(event) => update(() => ({ centreOn: event.target.value as CentreOn }))}
+            >
+              {CENTRE_ON.map((axis) => (
+                <option key={axis} value={axis}>
+                  {AXIS_LABELS[axis]}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <fieldset>
           <legend>Measured base</legend>
@@ -177,7 +199,12 @@ export function App() {
       </form>
 
       <section className="preview" aria-label="Preview">
-        <Preview mesh={refusal || failure ? undefined : plate?.mesh} base={base} preset={settings.preset} />
+        <Preview
+          mesh={refusal || failure ? undefined : plate?.mesh}
+          base={base}
+          centreOn={settings.centreOn}
+          preset={settings.preset}
+        />
         {failure ? (
           <p role="alert" className="refusal">
             Couldn't build the nameplate: {failure}

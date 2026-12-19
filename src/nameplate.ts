@@ -72,18 +72,29 @@ export const DEFAULT_SIZES: NameplateSizes = {
   endPadding: 2.0,
 };
 
+/**
+ * Which axis of an oval base the plate is centred on, where that axis meets the rim: the short axis puts it in the
+ * middle of a long side, the long axis on one of the ends. A round base has no such choice and ignores it.
+ */
+export type CentreOn = "short-axis" | "long-axis";
+
+export const CENTRE_ON: readonly CentreOn[] = ["short-axis", "long-axis"];
+
 export interface NameplateRequest {
   name: string;
   /** A preset, a measured profile, or a preset with some dimensions overridden. */
   base: { preset?: PresetId } & Partial<BaseProfile>;
+  /** Where on an oval base the plate goes; the middle of a long side unless given. */
+  centreOn?: CentreOn;
   /** TTF/OTF font file contents. */
   font: ArrayBuffer;
   sizes?: Partial<NameplateSizes>;
 }
 
 /**
- * Triangle mesh in mm: base axis is +z, base bottom face at z = 0, plate centred on +x. An oval base lies with its
- * long axis along y, so the plate sits in the middle of one of its long sides.
+ * Triangle mesh in mm: base axis is +z, base bottom face at z = 0, plate centred on +x. An oval base lies with the
+ * axis the plate is centred on along x: its long axis along y for a plate in the middle of a long side, and along
+ * x for a plate on an end.
  */
 export interface NameplateMesh {
   positions: Float32Array;
@@ -139,7 +150,7 @@ export async function generateNameplate(request: NameplateRequest): Promise<Name
   if (problem) return { ok: false, error: problem };
   const sizes = { ...DEFAULT_SIZES, ...request.sizes };
   const profile = resolveProfile(request.base) as BaseProfile;
-  const rim = rimGeometry(profile);
+  const rim = rimGeometry(profile, request.centreOn ?? "short-axis");
   if (sizes.stripHeight > rim.slant) {
     return failure(
       "strip-taller-than-rim",
@@ -271,21 +282,22 @@ function readFont(bytes: ArrayBuffer): Font | undefined {
  * slope angle measured from the horizontal. The centreline is the rim's outline halfway up the slope: a circle
  * for a round base, an ellipse for an oval one.
  */
-function rimGeometry(profile: BaseProfile) {
+function rimGeometry(profile: BaseProfile, centreOn: CentreOn) {
   const slant = Math.hypot(RIM_INSET, BASE_HEIGHT);
   const sin = BASE_HEIGHT / slant;
   const cos = RIM_INSET / slant;
   const halfway = (slant / 2) * cos;
-  // The ellipse's semi-axes: p along x, q along y. The plate sits on +x, so the long axis runs along y.
-  const p = (profile.bottomWidth ?? profile.bottomDiameter) / 2 - halfway;
-  const q = profile.bottomDiameter / 2 - halfway;
+  // The ellipse's semi-axes: p along x, q along y. The plate sits on +x, the end of the axis it is centred on.
+  const short = (profile.bottomWidth ?? profile.bottomDiameter) / 2 - halfway;
+  const long = profile.bottomDiameter / 2 - halfway;
+  const [p, q] = centreOn === "long-axis" ? [long, short] : [short, long];
   return { slant, sin, cos, centreline: ellipseCentreline(p, q) };
 }
 
 /**
- * A closed curve (p cos t, q sin t) in the xy plane, measured by arc length u from its +x vertex, which is the
- * middle of a long side, the middle of the plate, when q is the longer semi-axis. `at` gives the point and the
- * outward unit normal there, [x, y, normalX, normalY], for a u within a quarter of the perimeter either way.
+ * A closed curve (p cos t, q sin t) in the xy plane, measured by arc length u from its +x vertex, the middle of the
+ * plate. `at` gives the point and the outward unit normal there, [x, y, normalX, normalY], for a u within a quarter
+ * of the perimeter either way.
  */
 function ellipseCentreline(p: number, q: number) {
   if (p === q) {

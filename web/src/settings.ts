@@ -1,10 +1,12 @@
-import type { BaseProfile, NameplateRequest, NameplateSizes, PresetId } from "../../src/nameplate";
-import { BASE_PRESETS, checkDimensions } from "../../src/nameplate";
+import type { BaseProfile, CentreOn, NameplateRequest, NameplateSizes, PresetId } from "../../src/nameplate";
+import { BASE_PRESETS, CENTRE_ON, checkDimensions } from "../../src/nameplate";
 
 /** Everything the form controls, except the font bytes themselves. */
 export interface Settings {
   name: string;
   preset: PresetId;
+  /** Which axis of an oval base the plate is centred on; a round base ignores it. */
+  centreOn: CentreOn;
   /** Measured dimensions that override the preset. */
   measured: Partial<BaseProfile>;
   /** Sizes that differ from the defaults. */
@@ -14,6 +16,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   name: "Pedro Kantor",
   preset: "32",
+  centreOn: "short-axis",
   measured: {},
   sizes: {},
 };
@@ -43,9 +46,11 @@ export function settingsFromQuery(search: string): Settings {
     return Number.isFinite(value) ? value : undefined;
   };
   const base = query.get("base");
+  const centreOn = query.get("centre-on");
   const settings: Settings = {
     name: query.get("name") ?? DEFAULT_SETTINGS.name,
     preset: base !== null && base in BASE_PRESETS ? (base as PresetId) : DEFAULT_SETTINGS.preset,
+    centreOn: CENTRE_ON.includes(centreOn as CentreOn) ? (centreOn as CentreOn) : DEFAULT_SETTINGS.centreOn,
     measured: {},
     sizes: {},
   };
@@ -68,6 +73,7 @@ export const madeWithCustomFont = (search: string) => new URLSearchParams(search
 
 export function settingsToQuery(settings: Settings, customFont: boolean): string {
   const query = new URLSearchParams({ name: settings.name, base: settings.preset });
+  if (settings.centreOn !== DEFAULT_SETTINGS.centreOn) query.set("centre-on", settings.centreOn);
   for (const [key, field] of Object.entries(PROFILE_KEYS)) {
     const value = settings.measured[field];
     if (value !== undefined) query.set(key, String(value));
@@ -81,5 +87,6 @@ export function settingsToQuery(settings: Settings, customFont: boolean): string
 }
 
 export function settingsToRequest(settings: Settings, font: ArrayBuffer): NameplateRequest {
-  return { name: settings.name, base: { preset: settings.preset, ...settings.measured }, sizes: settings.sizes, font };
+  const { name, preset, centreOn, measured, sizes } = settings;
+  return { name, base: { preset, ...measured }, centreOn, sizes, font };
 }

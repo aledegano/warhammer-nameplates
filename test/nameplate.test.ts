@@ -184,6 +184,68 @@ describe("generateNameplate", () => {
       expect(result.error.message).toMatch(/cap height/i);
     });
 
+    describe("centred on the long axis", () => {
+      const onEnd = { ...onOval, centreOn: "long-axis" as const };
+
+      it("produces a single watertight solid", async () => {
+        const result = await generateNameplate(onEnd);
+
+        if (!result.ok) throw new Error(result.error.message);
+        expect(isWatertight(result.mesh)).toBe(true);
+        expect(componentCount(result.mesh)).toBe(1);
+      });
+
+      it("sits flush on the rim of the turned base without cutting into it", async () => {
+        const result = await generateNameplate(onEnd);
+
+        if (!result.ok) throw new Error(result.error.message);
+        const rim = ovalRim(dims, "long-axis");
+        // Up the slope, the plate's back face follows a curve parallel to the centreline, while the rim at each
+        // height is an ellipse with both axes inset by the same amount. The two part most where the oval curves
+        // tightest, at its ends: by about 0.02 mm here, a fraction of a print layer.
+        expect(Math.min(...vertices(result.mesh).map(([x, y, z]) => rim(x, y, z).out))).toBeGreaterThan(-0.03);
+        const back = backFaceDistancesOn(result.mesh, rim);
+        expect(back.length).toBeGreaterThan(100);
+        expect(Math.max(...back.map(Math.abs))).toBeLessThan(0.03);
+      });
+
+      it("is centred on an end, where the long axis meets the rim", async () => {
+        const result = await generateNameplate(onEnd);
+
+        if (!result.ok) throw new Error(result.error.message);
+        const verts = vertices(result.mesh);
+        const y = verts.map((v) => v[1]);
+        expect(Math.min(...y) + Math.max(...y)).toBeCloseTo(0, 3);
+        // The end of the base is 37.5 mm from its axis, well past the 21 mm of a long side.
+        expect(Math.max(...verts.map((v) => v[0]))).toBeGreaterThan(37.5 - 1.5);
+        expect(Math.max(...verts.map((v) => v[0]))).toBeLessThan(37.5 + 1.2);
+      });
+
+      it("measures the plate's length along the same centreline as on a long side", async () => {
+        const [onSide, end] = await Promise.all([generateNameplate(onOval), generateNameplate(onEnd)]);
+
+        if (!onSide.ok || !end.ok) throw new Error("expected both plates to generate");
+        expect(end.report.length).toBeCloseTo(onSide.report.length, 6);
+        expect(end.report.arcDegrees).toBeCloseTo(onSide.report.arcDegrees, 6);
+        // Mid-height vertices on the back face lie on the turned centreline; the furthest one is the plate's tip.
+        const tips = vertices(end.mesh)
+          .filter(([x, y, z]) => Math.abs(z - 2) < 1e-4 && Math.abs(Math.hypot(x / centreY, y / centreX) - 1) < 1e-4)
+          .map(([x, y]) => Math.abs(Math.atan2(y / centreX, x / centreY)));
+        expect(tips.length).toBeGreaterThan(2);
+        expect(ellipseArc(centreY, centreX, Math.max(...tips))).toBeCloseTo(end.report.length / 2, 2);
+      });
+    });
+
+    it("ignores the axis on a round base", async () => {
+      const [onShort, onLong] = await Promise.all([
+        generateNameplate({ ...kantor, centreOn: "short-axis" }),
+        generateNameplate({ ...kantor, centreOn: "long-axis" }),
+      ]);
+
+      if (!onShort.ok || !onLong.ok) throw new Error("expected both plates to generate");
+      expect(onLong.mesh.positions).toEqual(onShort.mesh.positions);
+    });
+
     it.each([
       { problem: "a width longer than the diameter", base: { preset: "75x42" as const, bottomWidth: 80 } },
       { problem: "a zero width", base: { preset: "75x42" as const, bottomWidth: 0 } },

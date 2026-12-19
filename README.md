@@ -49,6 +49,12 @@ Every base is 4 mm tall, and its rim comes in 1.5 mm all round, so its top is 3 
 
 An oval base is measured along its axes, so 75 × 42 mm is the length of its long and short axes. `--bottom-diameter` is the long axis, and `--bottom-width` is the short one.
 
+On an oval base the plate is centred on one of its axes, where that axis meets the rim. By default it goes on the short axis, in the middle of a long side. `--centre-on long-axis` puts it on an end instead, where the rim curves more tightly:
+
+```sh
+npx tsx src/cli.ts "Pedro Kantor" --base 75x42 --centre-on long-axis
+```
+
 For a tight fit, measure the bottom of your base with calipers and override the preset:
 
 ```sh

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { BASE_HEIGHT, RIM_INSET, type NameplateMesh } from "../src/nameplate.js";
+import { BASE_HEIGHT, RIM_INSET, type CentreOn, type NameplateMesh } from "../src/nameplate.js";
 
 // Every base's rim has the same slope.
 const SLANT = Math.hypot(RIM_INSET, BASE_HEIGHT);
@@ -53,16 +53,22 @@ export const roundRim = (bottomDiameter: number): RimSurface => {
 };
 
 /**
- * An oval base's rim, lying with its long axis along y: at each height, an ellipse inset evenly from the bottom
- * one. Distances are first-order, which is exact on the surface and accurate to a few hundredths of a millimetre
- * within a millimetre or so of it.
+ * An oval base's rim: at each height, an ellipse inset evenly from the bottom one. It lies the way the plate expects
+ * for `centreOn`, with its long axis along y for a plate on the short axis and along x for one on the long axis.
+ * Distances are first-order, which is exact on the surface and accurate to a few hundredths of a millimetre within a
+ * millimetre or so of it.
  */
-export const ovalRim = (base: { bottomDiameter: number; bottomWidth: number }): RimSurface => {
+export const ovalRim = (
+  base: { bottomDiameter: number; bottomWidth: number },
+  centreOn: CentreOn = "short-axis",
+): RimSurface => {
+  const turned = centreOn === "long-axis";
   return (x, y, z) => {
     const short = base.bottomWidth / 2 - (z / BASE_HEIGHT) * RIM_INSET;
     const long = base.bottomDiameter / 2 - (z / BASE_HEIGHT) * RIM_INSET;
-    const ratio = Math.hypot(x / short, y / long);
-    const [gradX, gradY] = [x / short ** 2, y / long ** 2];
+    const [a, b] = turned ? [long, short] : [short, long];
+    const ratio = Math.hypot(x / a, y / b);
+    const [gradX, gradY] = [x / a ** 2, y / b ** 2];
     const gradient = Math.hypot(gradX, gradY) / ratio;
     const horizontal = Math.hypot(gradX, gradY);
     return {
