@@ -12,6 +12,8 @@ const BASE_SEGMENTS = 160;
 interface Props {
   mesh: NameplateMesh | undefined;
   base: BaseProfile;
+  /** Which base preset is chosen; picking another one resets the view to fit it. */
+  preset: string;
 }
 
 /**
@@ -52,7 +54,7 @@ function frustumGeometry({ bottomDiameter, bottomWidth = bottomDiameter }: BaseP
 }
 
 /** The nameplate on a stand-in base, seen from the plate's side (+x) and slightly above. Base axis is +z. */
-export function Preview({ mesh, base }: Props) {
+export function Preview({ mesh, base, preset }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const scene = useRef<{ plate: THREE.Mesh; base: THREE.Mesh; frame: (diameter: number) => void }>(undefined);
 
@@ -155,14 +157,15 @@ export function Preview({ mesh, base }: Props) {
     current.base.geometry = geometry;
   }, [base.bottomDiameter, base.bottomWidth]);
 
-  // Frame once, on the first drawable base, so later settings changes keep the reader's orbit and zoom.
+  // Frame on the first drawable base and again whenever another preset is picked; other settings changes, measured
+  // dimensions included, keep the reader's orbit and zoom.
   const diameter = useRef(0);
   if (base.bottomDiameter > 0) diameter.current = base.bottomDiameter;
-  const framed = useRef(false);
+  const framedFor = useRef<string>(undefined);
   useEffect(() => {
-    if (framed.current || !scene.current || !(diameter.current > 0)) return;
+    if (framedFor.current === preset || !scene.current || !(diameter.current > 0)) return;
     scene.current.frame(diameter.current);
-    framed.current = true;
+    framedFor.current = preset;
   });
 
   return (
