@@ -5,6 +5,7 @@ import {
   BASE_HEIGHT,
   BASE_PRESETS,
   DEFAULT_SIZES,
+  PRESET_IDS,
   generateNameplate,
   RIM_INSET,
   type NameplateRequest,
@@ -15,7 +16,7 @@ import { stlFileName, toStl } from "./stl.js";
 
 const DEFAULT_FONT = new URL("../fonts/cinzel/Cinzel.ttf", import.meta.url);
 
-const presetList = Object.keys(BASE_PRESETS).join(", ");
+const presetList = PRESET_IDS.join(", ");
 
 const HELP = `Usage: nameplate <name> [options]
 
@@ -84,7 +85,7 @@ if (values.help) {
 const name = positionals.join(" ").trim();
 if (!name) fail(`Give the model's name.\n\n${HELP}`);
 if (values.base !== undefined && !(values.base in BASE_PRESETS)) {
-  fail(`Unknown base preset "${values.base}". Choose one of: ${Object.keys(BASE_PRESETS).join(", ")}.`);
+  fail(`Unknown base preset "${values.base}". Choose one of: ${presetList}.`);
 }
 
 const base: NameplateRequest["base"] = { preset: values.base as PresetId | undefined };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SIZES, generateNameplate } from "../src/nameplate.js";
+import { DEFAULT_SIZES, generateNameplate, PRESET_IDS } from "../src/nameplate.js";
 import {
   angularExtent,
   backFaceDistances,
@@ -68,6 +68,14 @@ describe("generateNameplate", () => {
     if (!short.ok || !long.ok) throw new Error("expected both plates to generate");
     // 32 mm preset: centreline radius (16 + 14.5) / 2 = 15.25 mm; 2 mm extra → 7.514°.
     expect(long.report.arcDegrees - short.report.arcDegrees).toBeCloseTo(7.514, 2);
+  });
+
+  it.each(PRESET_IDS)("produces a single watertight solid on the %s preset", async (preset) => {
+    const result = await generateNameplate({ ...kantor, base: { preset } });
+
+    if (!result.ok) throw new Error(result.error.message);
+    expect(isWatertight(result.mesh)).toBe(true);
+    expect(componentCount(result.mesh)).toBe(1);
   });
 
   describe.each([
