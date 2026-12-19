@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { BaseProfile, NameplateMesh } from "../../src/nameplate";
+import { BASE_HEIGHT, RIM_INSET, type BaseProfile, type NameplateMesh } from "../../src/nameplate";
 
 // Painted look: a stone-grey strip with gold raised letters.
 const PLATE_COLOUR = 0x828b8f;
@@ -18,8 +18,7 @@ interface Props {
  * A stand-in base standing on z with its bottom face at z = 0: a frustum whose top is inset evenly from its
  * bottom, with an elliptical outline for an oval base. An oval's long axis lies along y, like the plate expects.
  */
-function frustumGeometry({ bottomDiameter, topDiameter, bottomWidth = bottomDiameter, height }: BaseProfile) {
-  const inset = (bottomDiameter - topDiameter) / 2;
+function frustumGeometry({ bottomDiameter, bottomWidth = bottomDiameter }: BaseProfile) {
   const [positions, index]: [number[], number[]] = [[], []];
   const ring = (z: number, shrink: number) => {
     for (let i = 0; i < BASE_SEGMENTS; i++) {
@@ -29,7 +28,7 @@ function frustumGeometry({ bottomDiameter, topDiameter, bottomWidth = bottomDiam
   };
   // Own vertices for the side and each cap, so the side shades smoothly and the edges stay crisp.
   ring(0, 0);
-  ring(height, inset);
+  ring(BASE_HEIGHT, RIM_INSET);
   for (let i = 0; i < BASE_SEGMENTS; i++) {
     const next = (i + 1) % BASE_SEGMENTS;
     index.push(i, next, BASE_SEGMENTS + next, i, BASE_SEGMENTS + next, BASE_SEGMENTS + i);
@@ -43,7 +42,7 @@ function frustumGeometry({ bottomDiameter, topDiameter, bottomWidth = bottomDiam
       index.push(first + BASE_SEGMENTS, ...(facesUp ? [a, b] : [b, a]));
     }
   };
-  cap(height, inset, true);
+  cap(BASE_HEIGHT, RIM_INSET, true);
   cap(0, 0, false);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
@@ -148,11 +147,13 @@ export function Preview({ mesh, base }: Props) {
   useEffect(() => {
     const current = scene.current;
     // An impossible profile is refused by the core; keep showing the last drawable base.
-    if (!current || !(base.bottomDiameter > 0 && base.topDiameter > 0 && base.height > 0)) return;
+    if (!current || !(base.bottomDiameter > 2 * RIM_INSET && (base.bottomWidth ?? base.bottomDiameter) > 2 * RIM_INSET)) {
+      return;
+    }
     const geometry = frustumGeometry(base);
     current.base.geometry.dispose();
     current.base.geometry = geometry;
-  }, [base.bottomDiameter, base.topDiameter, base.bottomWidth, base.height]);
+  }, [base.bottomDiameter, base.bottomWidth]);
 
   // Frame once, on the first drawable base, so later settings changes keep the reader's orbit and zoom.
   const diameter = useRef(0);

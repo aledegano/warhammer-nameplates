@@ -21,9 +21,7 @@ export const DEFAULT_SETTINGS: Settings = {
 // Query keys mirror the CLI's flags.
 export const PROFILE_KEYS: Record<string, keyof BaseProfile> = {
   "bottom-diameter": "bottomDiameter",
-  "top-diameter": "topDiameter",
   "bottom-width": "bottomWidth",
-  height: "height",
 };
 export const SIZE_KEYS: Record<string, keyof NameplateSizes> = {
   "strip-height": "stripHeight",

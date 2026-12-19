@@ -49,7 +49,7 @@ describe("generateNameplate", () => {
     if (!result.ok) throw new Error(result.error.message);
     const { triangles, letters } = result.mesh;
     expect(letters.length).toBe(triangles.length / 3);
-    const out = rimCoordinates(result.mesh, { bottomDiameter: 32, topDiameter: 29.5, height: 4 }).map((p) => p.out);
+    const out = rimCoordinates(result.mesh, 32).map((p) => p.out);
     const letterOut: number[] = [];
     const stripOut: number[] = [];
     letters.forEach((isLetter, t) => {
@@ -66,32 +66,24 @@ describe("generateNameplate", () => {
     const long = await generateNameplate({ ...kantor, sizes: { endPadding: 3 } });
 
     if (!short.ok || !long.ok) throw new Error("expected both plates to generate");
-    // 32 mm preset: centreline radius (16 + 14.75) / 2 = 15.375 mm; 2 mm extra → 7.453°.
-    expect(long.report.arcDegrees - short.report.arcDegrees).toBeCloseTo(7.453, 2);
+    // 32 mm preset: centreline radius (16 + 14.5) / 2 = 15.25 mm; 2 mm extra → 7.514°.
+    expect(long.report.arcDegrees - short.report.arcDegrees).toBeCloseTo(7.514, 2);
   });
 
   describe.each([
-    { label: "25 mm preset", base: { preset: "25" as const }, dims: { bottomDiameter: 25, topDiameter: 23, height: 4 } },
-    { label: "32 mm preset", base: { preset: "32" as const }, dims: { bottomDiameter: 32, topDiameter: 29.5, height: 4 } },
-    { label: "40 mm preset", base: { preset: "40" as const }, dims: { bottomDiameter: 40, topDiameter: 37, height: 4 } },
-    {
-      label: "measured profile",
-      base: { bottomDiameter: 50, topDiameter: 46, height: 5 },
-      dims: { bottomDiameter: 50, topDiameter: 46, height: 5 },
-    },
-    {
-      label: "preset with a measured top diameter",
-      base: { preset: "32" as const, topDiameter: 30.2 },
-      dims: { bottomDiameter: 32, topDiameter: 30.2, height: 4 },
-    },
-  ])("on a $label", ({ base, dims }) => {
+    { label: "25 mm preset", base: { preset: "25" as const }, bottomDiameter: 25 },
+    { label: "32 mm preset", base: { preset: "32" as const }, bottomDiameter: 32 },
+    { label: "40 mm preset", base: { preset: "40" as const }, bottomDiameter: 40 },
+    { label: "measured profile", base: { bottomDiameter: 50 }, bottomDiameter: 50 },
+    { label: "preset with a measured bottom diameter", base: { preset: "32" as const, bottomDiameter: 32.4 }, bottomDiameter: 32.4 },
+  ])("on a $label", ({ base, bottomDiameter }) => {
     it("sits flush on the rim without cutting into the base", async () => {
       const result = await generateNameplate({ ...kantor, base });
 
       if (!result.ok) throw new Error(result.error.message);
-      const rim = rimCoordinates(result.mesh, dims);
+      const rim = rimCoordinates(result.mesh, bottomDiameter);
       expect(Math.min(...rim.map((p) => p.out))).toBeGreaterThan(-1e-3);
-      const back = backFaceDistances(result.mesh, dims);
+      const back = backFaceDistances(result.mesh, bottomDiameter);
       expect(back.length).toBeGreaterThan(100);
       expect(Math.max(...back.map(Math.abs))).toBeLessThan(1e-3);
     });
@@ -100,14 +92,14 @@ describe("generateNameplate", () => {
       const result = await generateNameplate({ ...kantor, base });
 
       if (!result.ok) throw new Error(result.error.message);
-      const up = rimCoordinates(result.mesh, dims).map((p) => p.up);
-      const slant = Math.hypot((dims.bottomDiameter - dims.topDiameter) / 2, dims.height);
+      const up = rimCoordinates(result.mesh, bottomDiameter).map((p) => p.up);
+      const slant = Math.hypot(1.5, 4);
       expect((Math.min(...up) + Math.max(...up)) / 2).toBeCloseTo(slant / 2, 3);
     });
   });
 
   describe("on the 75 × 42 mm oval base", () => {
-    const dims = { bottomDiameter: 75, topDiameter: 72, bottomWidth: 42, height: 4 };
+    const dims = { bottomDiameter: 75, bottomWidth: 42 };
     const onOval = { ...kantor, base: { preset: "75x42" as const } };
     // The centreline halfway up the slope: semi-axes 21 - 0.75 across (x) and 37.5 - 0.75 along (y).
     const [centreX, centreY] = [20.25, 36.75];
@@ -216,7 +208,7 @@ describe("generateNameplate", () => {
     });
 
     it("a plate whose end padding alone exceeds 180°, suggesting less padding", async () => {
-      // 32 mm preset: 180° of the centreline is π × 15.375 ≈ 48.3 mm, less than 2 × 25 mm of padding.
+      // 32 mm preset: 180° of the centreline is π × 15.25 ≈ 47.9 mm, less than 2 × 25 mm of padding.
       const result = await generateNameplate({ ...kantor, sizes: { endPadding: 25 } });
 
       if (result.ok) throw new Error("expected an error");
@@ -226,11 +218,9 @@ describe("generateNameplate", () => {
     });
 
     it.each([
-      { problem: "a top wider than the bottom", base: { bottomDiameter: 30, topDiameter: 32, height: 4 } },
-      { problem: "a vertical rim", base: { bottomDiameter: 32, topDiameter: 32, height: 4 } },
-      { problem: "a zero height", base: { bottomDiameter: 32, topDiameter: 29.5, height: 0 } },
-      { problem: "a negative diameter", base: { bottomDiameter: 32, topDiameter: -1, height: 4 } },
-      { problem: "a missing dimension and no preset", base: { bottomDiameter: 32, height: 4 } },
+      { problem: "a diameter that leaves no top face", base: { bottomDiameter: 3 } },
+      { problem: "a negative diameter", base: { bottomDiameter: -32 } },
+      { problem: "no diameter and no preset", base: { bottomWidth: 32 } },
     ])("a base profile with $problem", async ({ base }) => {
       const result = await generateNameplate({ ...kantor, base });
 
@@ -239,12 +229,12 @@ describe("generateNameplate", () => {
     });
 
     it("a strip taller than the rim's slope", async () => {
-      // 32 mm preset: slope is hypot(1.25, 4) ≈ 4.19 mm.
+      // Every rim's slope is hypot(1.5, 4) ≈ 4.27 mm.
       const result = await generateNameplate({ ...kantor, sizes: { stripHeight: 4.5 } });
 
       if (result.ok) throw new Error("expected an error");
       expect(result.error.kind).toBe("strip-taller-than-rim");
-      expect(result.error.message).toMatch(/4\.19/);
+      expect(result.error.message).toMatch(/4\.27/);
     });
 
     it.each([
@@ -282,7 +272,7 @@ describe("generateNameplate", () => {
     });
 
     if (!result.ok) throw new Error(result.error.message);
-    const rim = rimCoordinates(result.mesh, { bottomDiameter: 32, topDiameter: 29.5, height: 4 });
+    const rim = rimCoordinates(result.mesh, 32);
     const up = rim.map((p) => p.up);
     expect(Math.max(...up) - Math.min(...up)).toBeCloseTo(3.6, 3);
     expect(Math.max(...rim.map((p) => p.out))).toBeCloseTo(1.3, 3);

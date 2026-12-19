@@ -36,30 +36,25 @@ npx tsx src/cli.ts "Pedro Kantor" --base 32 -o kantor.stl
 ```
 
 ```
-Wrote kantor.stl: 26.7 mm long (99.6° of rim), 3.2 mm strip, 2 mm capitals, 0.8 mm backing + 0.4 mm relief.
+Wrote kantor.stl: 26.7 mm long (100.4° of rim), 3.2 mm strip, 2 mm capitals, 0.8 mm backing + 0.4 mm relief.
 ```
 
 Load the STL into your slicer (Chitubox, Lychee, …), orient it and add supports as usual, then glue it to the base rim.
 
 ### Bases
 
-`--base` picks a preset by nominal diameter:
+`--base` picks a preset by nominal size: `25`, `32`, `40`, or `75x42` for the 75 × 42 mm oval.
 
-| Preset  | Bottom Ø          | Top Ø   | Height |
-| ------- | ----------------- | ------- | ------ |
-| `25`    | 25 mm             | 23 mm   | 4 mm   |
-| `32`    | 32 mm             | 29.5 mm | 4 mm   |
-| `40`    | 40 mm             | 37 mm   | 4 mm   |
-| `75x42` | 75 × 42 mm (oval) | 72 mm   | 4 mm   |
+Every base is 4 mm tall, and its rim comes in 1.5 mm all round, so its top is 3 mm across less than its bottom: a 32 mm base has a 29 mm top. That holds for oval bases too, along both axes: the 75 × 42 mm oval has a 72 × 39 mm top.
 
-An oval base is measured along its axes, so 75 × 42 mm is the length of its long and short axes. Its diameters are along the long axis, and `--bottom-width` is the short axis. The rim slopes the same all round, so the top is inset evenly: 72 mm along the long axis is 39 mm along the short one.
+An oval base is measured along its axes, so 75 × 42 mm is the length of its long and short axes. `--bottom-diameter` is the long axis, and `--bottom-width` is the short one.
 
-These figures are **approximate**: they come from hobbyist sources that don't always agree. For a tight fit, measure your base with calipers and override any of the dimensions:
+For a tight fit, measure the bottom of your base with calipers and override the preset:
 
 ```sh
-npx tsx src/cli.ts "Pedro Kantor" --base 32 --top-diameter 30.1
-npx tsx src/cli.ts "Pedro Kantor" --bottom-diameter 32 --top-diameter 30.1 --height 4.2
-npx tsx src/cli.ts "Pedro Kantor" --base 75x42 --top-diameter 72.4
+npx tsx src/cli.ts "Pedro Kantor" --base 32 --bottom-diameter 32.4
+npx tsx src/cli.ts "Pedro Kantor" --bottom-diameter 50
+npx tsx src/cli.ts "Pedro Kantor" --base 75x42 --bottom-width 41.6
 ```
 
 ### Plate options
