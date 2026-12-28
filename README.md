@@ -6,13 +6,13 @@ Generate 3D-printable nameplates that sit flush on the sloped rim of a Warhammer
 
 ![Pedro Kantor nameplate, front view](docs/images/pedro-kantor-front.png)
 
-It works on oval bases too, with the plate in the middle of a long side:
+It works on oval bases too. By default the plate goes in the middle of a long side, and you can centre it on either axis instead (see [Bases](#bases)):
 
 ![Pedro Kantor nameplate on a 75 × 42 mm oval base](docs/images/pedro-kantor-on-oval-base.png)
 
-**Try it in your browser: <https://aledegano.github.io/warhammer-nameplates/>**. Type a name, adjust the settings while the 3D preview updates, and download the STL. Nothing is uploaded: the plate is built on your own computer, and so is any font you choose. The page address holds your settings, so you can bookmark a plate or send someone the link.
+**Try it in your browser: <https://aledegano.github.io/warhammer-nameplates/>**. Type a name, adjust the settings while the 3D preview updates, and download the STL. On an oval base, "Centre the plate on" moves the plate between a long side and an end. Nothing is uploaded: the plate is built on your own computer, and so is any font you choose. The page address holds your settings, so you can bookmark a plate or send someone the link.
 
-You can also run it from the command line. Give it a model's name and its base, and it writes an STL. The nameplate is a strip shaped like a slice of the rim's cone, so its back sits flat against the base and it leans back with the rim's slope. The name is set in raised capitals, ready to drybrush. The plate is as long as the name needs, up to half-way around the base. On an oval base it sits in the middle of a long side.
+You can also run it from the command line. Give it a model's name and its base, and it writes an STL. The nameplate is a strip shaped like a slice of the rim's cone, so its back sits flat against the base and it leans back with the rim's slope. The name is set in raised capitals, ready to drybrush. The plate is as long as the name needs, up to half-way around the base. On an oval base it is centred on one of the base's axes: by default the short axis, in the middle of a long side, or the long axis, at an end.
 
 ## Requirements
 
