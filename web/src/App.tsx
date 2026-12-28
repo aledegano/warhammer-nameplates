@@ -150,7 +150,7 @@ export function App() {
         )}
 
         {settings.custom && (
-          <fieldset key={settings.preset}>
+          <fieldset key={`${settings.preset}-${base.bottomWidth === undefined ? "round" : "oval"}`}>
             <legend>Measured base</legend>
             <p className="hint">
               Measure the bottom of your base with calipers for a tight fit. Every base is {BASE_HEIGHT} mm tall, with a

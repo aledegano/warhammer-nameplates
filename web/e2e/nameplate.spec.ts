@@ -216,3 +216,12 @@ test("shows the measured base only for a custom base, and drops its measurements
   await expect(measured).toBeHidden();
   await expect(page).not.toHaveURL(/bottom-diameter|custom/);
 });
+
+test("clears the fields when a link's custom oval is switched to custom round", async ({ page }) => {
+  // Only a link can give a round preset a width, so switching shape keeps the same preset.
+  await page.goto("?name=Pedro+Kantor&base=32&bottom-diameter=31&bottom-width=20");
+  await page.getByLabel("Base", { exact: true }).selectOption("custom-round");
+
+  await expect(page.getByLabel("Bottom diameter (mm)")).toHaveValue("");
+  await expect(page).not.toHaveURL(/bottom-/);
+});
