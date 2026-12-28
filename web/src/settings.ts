@@ -7,7 +7,9 @@ export interface Settings {
   preset: PresetId;
   /** Which axis of an oval base the plate is centred on; a round base ignores it. */
   centreOn: CentreOn;
-  /** Measured dimensions that override the preset. */
+  /** Whether "Custom" is chosen as the base: the measured dimensions apply, over the preset picked before it. */
+  custom: boolean;
+  /** Measured dimensions that override the preset; empty unless custom. */
   measured: Partial<BaseProfile>;
   /** Sizes that differ from the defaults. */
   sizes: Partial<NameplateSizes>;
@@ -17,6 +19,7 @@ export const DEFAULT_SETTINGS: Settings = {
   name: "Pedro Kantor",
   preset: "32",
   centreOn: "short-axis",
+  custom: false,
   measured: {},
   sizes: {},
 };
@@ -51,6 +54,7 @@ export function settingsFromQuery(search: string): Settings {
     name: query.get("name") ?? DEFAULT_SETTINGS.name,
     preset: base !== null && base in BASE_PRESETS ? (base as PresetId) : DEFAULT_SETTINGS.preset,
     centreOn: CENTRE_ON.includes(centreOn as CentreOn) ? (centreOn as CentreOn) : DEFAULT_SETTINGS.centreOn,
+    custom: false,
     measured: {},
     sizes: {},
   };
@@ -60,6 +64,8 @@ export function settingsFromQuery(search: string): Settings {
     const measured = { ...settings.measured, [field]: value };
     if (value !== undefined && sensible({ ...settings, measured })) settings.measured = measured;
   }
+  // A link with measurements is a custom base; `custom` alone marks one with nothing measured yet.
+  settings.custom = query.has("custom") || Object.keys(settings.measured).length > 0;
   for (const [key, field] of Object.entries(SIZE_KEYS)) {
     const value = number(key);
     const sizes = { ...settings.sizes, [field]: value };
@@ -78,6 +84,7 @@ export function settingsToQuery(settings: Settings, customFont: boolean): string
     const value = settings.measured[field];
     if (value !== undefined) query.set(key, String(value));
   }
+  if (settings.custom && Object.keys(settings.measured).length === 0) query.set("custom", "1");
   for (const [key, field] of Object.entries(SIZE_KEYS)) {
     const value = settings.sizes[field];
     if (value !== undefined) query.set(key, String(value));

@@ -18,6 +18,9 @@ test("opens the 75 × 42 mm oval base from a link, measured along its axes", asy
   // The CLI reports 26.7 mm for the same plate, which is 52.6° of the oval's centreline.
   await expect(page.getByRole("status")).toContainText("52.6°");
   await expect(page.getByRole("status")).toContainText("26.7 mm");
+  // Measurements are only offered for a custom base.
+  await expect(page.getByRole("group", { name: "Measured base" })).toBeHidden();
+  await page.getByLabel("Base", { exact: true }).selectOption("custom");
   // An oval is measured by length and width, not by diameter.
   await expect(page.getByLabel("Bottom length (mm)")).toHaveAttribute("placeholder", "75");
   await expect(page.getByLabel("Bottom width (mm)")).toHaveAttribute("placeholder", "42");
@@ -162,7 +165,8 @@ test("drops a measurement that doesn't fit the preset but keeps the rest of the 
   await page.goto("?name=Pedro+Kantor&base=75x42&bottom-diameter=40&cap-height=2");
 
   await expect(page.getByRole("status")).toContainText("52.6°");
-  await expect(page.getByLabel("Bottom length (mm)")).toHaveValue("");
+  await expect(page.getByLabel("Base", { exact: true })).toHaveValue("75x42");
+  await expect(page.getByRole("group", { name: "Measured base" })).toBeHidden();
   await expect(page.getByLabel("Cap height (mm)")).toHaveValue("2");
 });
 
@@ -181,4 +185,25 @@ test("shows a field's default while it has a value, and gets back to it", async 
   await expect(page).not.toHaveURL(/cap-height/);
   await expect(page.getByRole("status")).toContainText("100.4°");
   await expect(reset).toBeHidden();
+});
+
+test("shows the measured base only for a custom base, and drops its measurements with it", async ({ page }) => {
+  await page.goto("?name=Pedro+Kantor&base=32");
+  const base = page.getByLabel("Base", { exact: true });
+  const measured = page.getByRole("group", { name: "Measured base" });
+  await expect(measured).toBeHidden();
+
+  await base.selectOption("custom");
+  await expect(measured).toBeVisible();
+  await page.reload();
+  await expect(base).toHaveValue("custom");
+
+  await page.getByLabel("Bottom diameter (mm)").fill("32.4");
+  await page.reload();
+  await expect(base).toHaveValue("custom");
+  await expect(page.getByLabel("Bottom diameter (mm)")).toHaveValue("32.4");
+
+  await base.selectOption("40");
+  await expect(measured).toBeHidden();
+  await expect(page).not.toHaveURL(/bottom-diameter|custom/);
 });

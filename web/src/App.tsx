@@ -108,14 +108,18 @@ export function App() {
           <label htmlFor="base">Base</label>
           <select
             id="base"
-            value={settings.preset}
-            onChange={(event) => update(() => ({ preset: event.target.value as PresetId }))}
+            value={settings.custom ? "custom" : settings.preset}
+            // Custom starts from the size picked before it; picking a size drops the measurements.
+            onChange={({ target: { value } }) =>
+              update(() => (value === "custom" ? { custom: true } : { preset: value as PresetId, custom: false, measured: {} }))
+            }
           >
             {PRESET_IDS.map((id) => (
               <option key={id} value={id}>
                 {presetLabel(id)}
               </option>
             ))}
+            <option value="custom">Custom</option>
           </select>
         </div>
         {base.bottomWidth !== undefined && (
@@ -135,24 +139,27 @@ export function App() {
           </div>
         )}
 
-        <fieldset>
-          <legend>Measured base</legend>
-          <p className="hint">
-            Measure the bottom of your base with calipers for a tight fit. Every base is {BASE_HEIGHT} mm tall, with a
-            top {2 * RIM_INSET} mm across less than its bottom.
-            {base.bottomWidth !== undefined && " Lengths are along the long axis, widths along the short one."}
-          </p>
-          {measuredFields.map(([field, label]) => (
-            <NumberField
-              key={field}
-              id={field}
-              label={label}
-              value={settings.measured[field]}
-              fallback={presetValue(settings.preset, field)}
-              onChange={(value) => update((current) => ({ measured: withValue(current.measured, field, value) }))}
-            />
-          ))}
-        </fieldset>
+        {settings.custom && (
+          <fieldset>
+            <legend>Measured base</legend>
+            <p className="hint">
+              Measure the bottom of your base with calipers for a tight fit. Every base is {BASE_HEIGHT} mm tall, with a
+              top {2 * RIM_INSET} mm across less than its bottom.
+              {base.bottomWidth !== undefined && " Lengths are along the long axis, widths along the short one."}
+              {" "}For {base.bottomWidth === undefined ? "an oval" : "a round"} base, first pick {base.bottomWidth === undefined ? "an oval" : "a round"} size, then Custom.
+            </p>
+            {measuredFields.map(([field, label]) => (
+              <NumberField
+                key={field}
+                id={field}
+                label={label}
+                value={settings.measured[field]}
+                fallback={presetValue(settings.preset, field)}
+                onChange={(value) => update((current) => ({ measured: withValue(current.measured, field, value) }))}
+              />
+            ))}
+          </fieldset>
+        )}
 
         <fieldset>
           <legend>Plate</legend>
