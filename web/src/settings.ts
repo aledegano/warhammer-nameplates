@@ -7,7 +7,7 @@ export interface Settings {
   preset: PresetId;
   /** Which axis of an oval base the plate is centred on; a round base ignores it. */
   centreOn: CentreOn;
-  /** Whether "Custom" is chosen as the base: the measured dimensions apply, over the preset picked before it. */
+  /** Whether a custom base is chosen as the base: the measured dimensions apply, over the preset picked before it. */
   custom: boolean;
   /** Measured dimensions that override the preset; empty unless custom. */
   measured: Partial<BaseProfile>;

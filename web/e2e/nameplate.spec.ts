@@ -20,7 +20,7 @@ test("opens the 75 × 42 mm oval base from a link, measured along its axes", asy
   await expect(page.getByRole("status")).toContainText("26.7 mm");
   // Measurements are only offered for a custom base.
   await expect(page.getByRole("group", { name: "Measured base" })).toBeHidden();
-  await page.getByLabel("Base", { exact: true }).selectOption("custom");
+  await page.getByLabel("Base", { exact: true }).selectOption("custom-oval");
   // An oval is measured by length and width, not by diameter.
   await expect(page.getByLabel("Bottom length (mm)")).toHaveAttribute("placeholder", "75");
   await expect(page.getByLabel("Bottom width (mm)")).toHaveAttribute("placeholder", "42");
@@ -193,15 +193,24 @@ test("shows the measured base only for a custom base, and drops its measurements
   const measured = page.getByRole("group", { name: "Measured base" });
   await expect(measured).toBeHidden();
 
-  await base.selectOption("custom");
+  await base.selectOption("custom-round");
   await expect(measured).toBeVisible();
   await page.reload();
-  await expect(base).toHaveValue("custom");
+  await expect(base).toHaveValue("custom-round");
 
   await page.getByLabel("Bottom diameter (mm)").fill("32.4");
   await page.reload();
-  await expect(base).toHaveValue("custom");
+  await expect(base).toHaveValue("custom-round");
   await expect(page.getByLabel("Bottom diameter (mm)")).toHaveValue("32.4");
+
+  // Changing shape starts afresh, from a size of that shape.
+  await base.selectOption("custom-oval");
+  await expect(page.getByLabel("Bottom length (mm)")).toHaveValue("");
+  await expect(page.getByLabel("Bottom length (mm)")).toHaveAttribute("placeholder", "75");
+  await expect(page.getByLabel("Bottom width (mm)")).toHaveAttribute("placeholder", "42");
+  await expect(page).not.toHaveURL(/bottom-diameter/);
+  await base.selectOption("custom-round");
+  await expect(page.getByLabel("Bottom diameter (mm)")).toHaveValue("");
 
   await base.selectOption("40");
   await expect(measured).toBeHidden();

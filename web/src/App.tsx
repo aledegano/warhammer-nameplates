@@ -79,6 +79,18 @@ export function App() {
   const update = (change: (current: Settings) => Partial<Settings>) =>
     setSettings((current) => ({ ...current, ...change(current) }));
 
+  // A custom base starts from the size picked before it if that has the same shape, else from a common one.
+  // Any new choice drops the measurements.
+  const chooseBase = (value: string) =>
+    update(({ preset }) => {
+      if (value !== "custom-round" && value !== "custom-oval") {
+        return { preset: value as PresetId, custom: false, measured: {} };
+      }
+      const oval = value === "custom-oval";
+      const sameShape = (BASE_PRESETS[preset].bottomWidth !== undefined) === oval;
+      return { preset: sameShape ? preset : oval ? "75x42" : "32", custom: true, measured: {} };
+    });
+
   const chooseFont = async (file: File | undefined) => {
     if (!file) return;
     setUploaded({ name: file.name, bytes: await file.arrayBuffer() });
@@ -108,18 +120,16 @@ export function App() {
           <label htmlFor="base">Base</label>
           <select
             id="base"
-            value={settings.custom ? "custom" : settings.preset}
-            // Custom starts from the size picked before it; picking a size drops the measurements.
-            onChange={({ target: { value } }) =>
-              update(() => (value === "custom" ? { custom: true } : { preset: value as PresetId, custom: false, measured: {} }))
-            }
+            value={settings.custom ? (base.bottomWidth === undefined ? "custom-round" : "custom-oval") : settings.preset}
+            onChange={(event) => chooseBase(event.target.value)}
           >
             {PRESET_IDS.map((id) => (
               <option key={id} value={id}>
                 {presetLabel(id)}
               </option>
             ))}
-            <option value="custom">Custom</option>
+            <option value="custom-round">Custom round</option>
+            <option value="custom-oval">Custom oval</option>
           </select>
         </div>
         {base.bottomWidth !== undefined && (
@@ -140,13 +150,12 @@ export function App() {
         )}
 
         {settings.custom && (
-          <fieldset>
+          <fieldset key={settings.preset}>
             <legend>Measured base</legend>
             <p className="hint">
               Measure the bottom of your base with calipers for a tight fit. Every base is {BASE_HEIGHT} mm tall, with a
               top {2 * RIM_INSET} mm across less than its bottom.
               {base.bottomWidth !== undefined && " Lengths are along the long axis, widths along the short one."}
-              {" "}For {base.bottomWidth === undefined ? "an oval" : "a round"} base, first pick {base.bottomWidth === undefined ? "an oval" : "a round"} size, then Custom.
             </p>
             {measuredFields.map(([field, label]) => (
               <NumberField
