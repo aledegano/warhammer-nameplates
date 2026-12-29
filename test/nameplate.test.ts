@@ -291,11 +291,20 @@ describe("generateNameplate", () => {
       { problem: "a diameter that leaves no top face", base: { bottomDiameter: 3 } },
       { problem: "a negative diameter", base: { bottomDiameter: -32 } },
       { problem: "no diameter and no preset", base: { bottomWidth: 32 } },
+      { problem: "a diameter over 200 mm", base: { bottomDiameter: 200.1 } },
+      { problem: "an oval long axis over 200 mm", base: { bottomDiameter: 201, bottomWidth: 100 } },
     ])("a base profile with $problem", async ({ base }) => {
       const result = await generateNameplate({ ...kantor, base });
 
       if (result.ok) throw new Error("expected an error");
       expect(result.error.kind).toBe("invalid-base-profile");
+    });
+
+    it("says why a base over 200 mm is refused", async () => {
+      const result = await generateNameplate({ ...kantor, base: { bottomDiameter: 250 } });
+
+      if (result.ok) throw new Error("expected an error");
+      expect(result.error.message).toMatch(/doesn't make sense.*200 mm/);
     });
 
     it("a strip taller than the rim's slope", async () => {
@@ -333,6 +342,12 @@ describe("generateNameplate", () => {
       expect(result.error.kind).toBe("missing-glyph");
       expect(result.error.message).toContain("漢");
     });
+  });
+
+  it("accepts a base of exactly 200 mm", async () => {
+    const result = await generateNameplate({ ...kantor, base: { bottomDiameter: 200 } });
+
+    expect(result.ok).toBe(true);
   });
 
   it("has the requested strip height, backing and relief", async () => {

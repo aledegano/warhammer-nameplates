@@ -225,3 +225,12 @@ test("clears the fields when a link's custom oval is switched to custom round", 
   await expect(page.getByLabel("Bottom diameter (mm)")).toHaveValue("");
   await expect(page).not.toHaveURL(/bottom-/);
 });
+
+test("refuses a custom base larger than 200 mm", async ({ page }) => {
+  await page.goto("?name=Pedro+Kantor&base=32&custom=1");
+
+  await page.getByLabel("Bottom diameter (mm)").fill("250");
+
+  await expect(page.getByRole("alert")).toContainText("doesn't make sense");
+  await expect(page.getByRole("button", { name: "Download STL" })).toBeDisabled();
+});

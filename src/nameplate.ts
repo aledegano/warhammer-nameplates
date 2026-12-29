@@ -9,6 +9,8 @@ export const BASE_HEIGHT = 4;
  * top is 3 mm across less than the bottom, along both axes of an oval base.
  */
 export const RIM_INSET = 1.5;
+/** The largest base, in mm across the bottom (an oval's long axis), that a nameplate is made for. */
+export const MAX_BOTTOM_DIAMETER = 200;
 
 /**
  * Shape of a base, in mm, given by its bottom face: the rim rises BASE_HEIGHT from it and comes in RIM_INSET all
@@ -234,6 +236,9 @@ function resolveProfile({ preset, ...overrides }: NameplateRequest["base"]): Bas
   const { bottomDiameter, bottomWidth } = { ...(preset ? BASE_PRESETS[preset] : {}), ...overrides };
   if (bottomDiameter === undefined) return "give a preset or a bottom diameter";
   if (!(bottomDiameter > 0 && (bottomWidth === undefined || bottomWidth > 0))) return "dimensions must be positive";
+  if (Math.max(bottomDiameter, bottomWidth ?? 0) > MAX_BOTTOM_DIAMETER) {
+    return `it doesn't make sense for a base to be larger than ${MAX_BOTTOM_DIAMETER} mm across`;
+  }
   if (bottomDiameter <= 2 * RIM_INSET) return `the rim's slope leaves no top face on a ${bottomDiameter} mm base`;
   if (bottomWidth === undefined) return { bottomDiameter };
   if (bottomWidth > bottomDiameter) {
