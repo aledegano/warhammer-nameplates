@@ -79,7 +79,7 @@ All sizes are in millimetres. Heights are measured along the rim's slope.
 
 Run `npx tsx src/cli.ts --help` for the full list.
 
-The tool refuses to generate a plate it thinks won't work, and tells you what to change. That includes a name that would reach more than 180° around the rim, a strip taller than the rim's slope, an impossible base profile, and a character the font has no glyph for.
+The tool refuses to generate a plate it thinks won't work, and tells you what to change. That includes a name that would reach more than 180° around the rim, a strip taller than the rim's slope, an impossible base profile, a base larger than 200 mm across, and a character the font has no glyph for.
 
 ## Development
 
